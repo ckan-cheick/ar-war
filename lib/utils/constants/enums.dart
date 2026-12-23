@@ -1,6 +1,9 @@
 /* --
-      LIST OF Enums
-      They cannot be created inside a class.
+      Énumérations de l'application (elles ne peuvent pas être déclarées dans une classe).
 -- */
 
-enum TexAppSizes { small, medium, large }
+/// Choix de thème proposé dans les réglages. `black` = sombre avec fond #000 (écrans OLED).
+enum AppThemeChoice { system, clair, sombre, black }
+
+/// État d'un chargement de données (à brancher sur `LoadingSwitcher`).
+enum ViewState { idle, loading, success, error }

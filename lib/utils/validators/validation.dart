@@ -1,4 +1,4 @@
-class TValidator {
+class AppValidator {
   static String? validerVideText(String? fieldName, String? value) {
     if (value == null || value.isEmpty) {
       return "$fieldName est requis";

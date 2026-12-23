@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_starter_kit/bindings/general_bindings.dart';
-import 'package:flutter_starter_kit/utils/constants/text_strings.dart';
-import 'package:flutter_starter_kit/utils/theme/theme.dart';
+import 'package:ar_war/features/settings/controllers/settings_controller.dart';
+import 'package:ar_war/routes/app_pages.dart';
+import 'package:ar_war/routes/app_routes.dart';
+import 'package:ar_war/utils/constants/text_strings.dart';
 import 'package:get/get.dart';
 
 class App extends StatelessWidget {
@@ -9,14 +10,19 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: AppTexts.appName,
-      initialBinding: GeneralBindings(),
-      themeMode: ThemeMode.system,
-      theme: AppAppTheme.lightTheme,
-      darkTheme: AppAppTheme.darkTheme,
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(body: Center(child: Text("Commencer"))),
+    final settings = SettingsController.instance;
+    // Obx : changer de thème dans les réglages reconstruit l'application avec les nouveaux thèmes.
+    return Obx(
+      () => GetMaterialApp(
+        title: AppTexts.appName,
+        theme: settings.lightTheme,
+        darkTheme: settings.darkTheme,
+        themeMode: settings.themeMode,
+        defaultTransition: Transition.native,
+        initialRoute: AppRoutes.splash,
+        getPages: AppPages.pages,
+        debugShowCheckedModeBanner: false,
+      ),
     );
   }
 }

@@ -1,0 +1,348 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:ar_war/features/game/engine/drone.dart';
+import 'package:ar_war/features/game/engine/game_engine.dart';
+import 'package:ar_war/features/game/engine/math3d.dart';
+import 'package:ar_war/features/game/services/sprite_store.dart';
+import 'package:ar_war/features/game/widgets/decals.dart';
+import 'package:ar_war/features/game/widgets/quad_batch.dart';
+import 'package:ar_war/utils/theme/game_colors.dart';
+import 'package:flutter/material.dart';
+
+/// Lumière ambiante mesurée par la caméra, appliquée à tout ce qui est virtuel.
+class SceneLight {
+  const SceneLight([this.level = .55, this.red = 1, this.blue = 1]);
+  final double level, red, blue;
+
+  ColorFilter filter({double boost = 0, double flash = 0}) {
+    final k = (.42 + level * 1.05).clamp(.42, 1.18) + boost;
+    final f = flash * 170;
+    return ColorFilter.matrix([
+      k * red + boost * .3, 0, 0, 0, f, //
+      0, k, 0, 0, f * .9,
+      0, 0, k * blue - boost * .2, 0, f * .8,
+      0, 0, 0, 1, 0,
+    ]);
+  }
+}
+
+/// Tout ce qui est posé dans le monde réel : impacts, ravitaillement, drones, explosions.
+class WorldPainter extends CustomPainter {
+  WorldPainter({required this.engine, required this.sprites, required this.light, required super.repaint});
+  final GameEngine engine;
+  final SpriteStore sprites;
+  final SceneLight Function() light;
+  final _decals = Decals();
+  final _dusts = QuadBatch(), _chips = QuadBatch();
+
+  static final _paint = Paint()..filterQuality = FilterQuality.medium;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!sprites.ready) return;
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.height)
+      ..translate(engine.shakeOffset.dx, engine.shakeOffset.dy)
+      ..scale(engine.shakeZoom);
+    final l = light();
+    final rig = engine.rig;
+
+    _decals.draw(canvas, engine, rig, sprites, (tint, alpha) => shade(tint, l, 1.25, alpha));
+    for (final p in engine.pickups) {
+      _pickup(canvas, rig, p, l, size.width / size.height);
+    }
+    for (final g in engine.thrown) {
+      final p = rig.project(g.pos);
+      if (p == null) continue;
+      final h = .16 / p.depth * rig.focal;
+      canvas
+        ..save()
+        ..translate(p.pos.dx, p.pos.dy)
+        ..rotate(g.spin);
+      _image(canvas, sprites.grenade, h, l.filter());
+      canvas.restore();
+    }
+    final order = [...engine.drones]..sort((a, b) => b.distance.compareTo(a.distance));
+    for (final d in order) {
+      _drone(canvas, rig, d, l);
+    }
+    for (final e in engine.effects) {
+      switch (e.kind) {
+        case EffectKind.dust:
+          _dust(rig, e, l);
+        case EffectKind.chip:
+          _chip(rig, e, l);
+        case EffectKind.smoke:
+          _smoke(canvas, rig, e, l);
+        case EffectKind.explosion:
+          _explosion(canvas, rig, e);
+        case EffectKind.spark || EffectKind.debris:
+          _spark(canvas, rig, e);
+        case EffectKind.tracer:
+          _tracer(canvas, rig, e);
+        case EffectKind.hole || EffectKind.scorch:
+          break;
+      }
+    }
+    _chips.draw(canvas);
+    _dusts.draw(canvas, sprites.smoke);
+    _muzzleLight(canvas, size.width / size.height);
+    canvas.restore();
+  }
+
+  void _image(Canvas c, ui.Image i, double h, ColorFilter? f, {Rect? src, double alpha = 1, BlendMode mode = BlendMode.srcOver}) {
+    final s = src ?? Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble());
+    final w = h * s.width / s.height;
+    _paint
+      ..colorFilter = f
+      ..color = GameColors.ink.withValues(alpha: alpha.clamp(0, 1))
+      ..blendMode = mode;
+    c.drawImageRect(i, s, Rect.fromCenter(center: Offset.zero, width: w, height: h), _paint);
+  }
+
+  /// Ombre douce : un simple dégradé, bien moins cher qu'un flou quand l'objet est proche.
+  void _shadow(Canvas c, Offset at, double w, double h, Color color) => c
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..scale(w / 2, h / 2)
+    ..drawCircle(Offset.zero, 1, Paint()..shader = ui.Gradient.radial(Offset.zero, 1, [color, color.withValues(alpha: color.a * .7), color.withValues(alpha: 0)], [0, .45, 1]))
+    ..restore();
+
+  static Color _tone(PickupKind k) => switch (k) {
+        PickupKind.medkit => GameColors.heal,
+        PickupKind.armor => GameColors.ally,
+        PickupKind.piercing => GameColors.danger,
+        PickupKind.ammo || PickupKind.grenade => GameColors.low,
+      };
+
+  /// Ravitaillement qui flotte : halo de sa couleur, léger balancement, et rappel au bord de l'écran quand on ne le voit pas.
+  void _pickup(Canvas c, CameraRig rig, Pickup p, SceneLight l, double aspect) {
+    final image = sprites.pickups[p.kind]!, tone = _tone(p.kind);
+    // Il clignote avant de disparaître.
+    final alpha = p.left < 5 && (p.left * 4).floor().isOdd ? .35 : 1.0;
+    final at = p.shown, edge = aspect / 2 - .34;
+    if (at == null || at.dx.abs() > aspect / 2 + .06 || at.dy.abs() > .56) {
+      final right = p.pos.dot(rig.right) > 0;
+      final o = Offset(right ? edge : -edge, at == null ? 0 : at.dy.clamp(-.16, .04)), tip = right ? .075 : -.075;
+      c
+        ..drawCircle(o, .052, Paint()..color = GameColors.plate)
+        ..drawPath(
+            Path()
+              ..moveTo(o.dx + tip, o.dy)
+              ..lineTo(o.dx + tip * .74, o.dy - .017)
+              ..lineTo(o.dx + tip * .74, o.dy + .017)
+              ..close(),
+            Paint()..color = tone.withValues(alpha: alpha))
+        ..save()
+        ..translate(o.dx, o.dy);
+      _image(c, image, .055, null, alpha: alpha);
+      c.restore();
+      return;
+    }
+    final grow = Curves.easeOutBack.transform((p.age / .35).clamp(0, 1));
+    final h = .29 / p.pos.length * rig.focal * grow, o = at + Offset(0, math.sin(p.age * 2) * .010);
+    if (h < .01) return;
+    final r = h * .80;
+    c
+      ..save()
+      ..translate(o.dx, o.dy)
+      ..drawCircle(Offset.zero, r * 1.15, Paint()..shader = ui.Gradient.radial(Offset.zero, r * 1.15, [tone.withValues(alpha: .34 * alpha), tone.withValues(alpha: .12 * alpha), tone.withValues(alpha: 0)], [0, .6, 1]));
+    _image(c, image, image.width > image.height ? h * .80 : h, l.filter(boost: .12), alpha: alpha);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .004
+      ..color = tone.withValues(alpha: .55 * alpha);
+    c.drawCircle(Offset.zero, r, ring);
+    if (p.focus > 0) {
+      c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r), -math.pi / 2, p.focus * 2 * math.pi, false,
+          ring..color = GameColors.hud..strokeWidth = .011);
+    }
+    c.restore();
+  }
+
+  void _drone(Canvas c, CameraRig rig, Drone d, SceneLight l) {
+    final o = rig.project(d.pos);
+    if (o == null || o.pos.distance > 2.5) return;
+    final h = Drone.imageHeight * d.kind.scale / o.depth * rig.focal;
+    // Ombre au sol, sous le drone.
+    final ground = rig.project(V3(d.pos.x, d.pos.y, -GameEngine.eyeHeight));
+    if (ground != null && d.alive) {
+      _shadow(c, ground.pos, h * 1.4, h * .42, GameColors.ink.withValues(alpha: .28));
+    }
+    final (index, mirrored) = d.facing(rig.right);
+    final roll = -d.vel.dot(rig.right) * .07 + math.sin(d.age * 9) * .008;
+    c
+      ..save()
+      ..translate(o.pos.dx, o.pos.dy)
+      ..rotate(roll + d.spin * .5);
+    if (mirrored) c.scale(-1, 1);
+    final burn = d.dying == null ? 0.0 : -.25;
+    _image(c, sprites.drones[d.kind]![index], h, l.filter(boost: burn, flash: d.hitFlash * .8), alpha: 1 - ((d.dying ?? 0) / 1.3 - .6).clamp(0, 1) * 2.5);
+    // Œil qui se charge avant le tir : le signal pour bouger.
+    if (d.charging > 0 && index < 4) {
+      final g = Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(Offset.zero, h * (.10 + .24 * d.charging), [GameColors.danger.withValues(alpha: d.charging), GameColors.danger.withValues(alpha: 0)]);
+      c.drawCircle(Offset.zero, h * .34, g);
+    }
+    c.restore();
+    if (d.alive && d.hp < d.kind.hp) {
+      final w = math.max(.05, h * .6), y = o.pos.dy - h * .42;
+      final bar = Rect.fromLTWH(o.pos.dx - w / 2, y, w, .007);
+      c
+        ..drawRect(bar, Paint()..color = GameColors.shade)
+        ..drawRect(Rect.fromLTWH(bar.left, y, w * (d.hp / d.kind.hp), .007), Paint()..color = GameColors.enemy);
+    }
+  }
+
+  /// Couleur qui multiplie une planche grise : celle du support touché, ou sans caméra un gris éclairé par la pièce.
+  static int shade(int? tint, SceneLight l, double gain, double alpha) {
+    final grey = (.42 + l.level * 1.05).clamp(.42, 1.0) * .78 * 255;
+    int k(int shift, double tone) => (tint == null ? grey * tone : (tint >> shift & 255) * gain).round().clamp(0, 255);
+    return (alpha.clamp(0.0, 1.0) * 255).round() << 24 | k(16, l.red) << 16 | k(8, 1) << 8 | k(0, l.blue);
+  }
+
+  void _dust(CameraRig rig, Effect e, SceneLight l) {
+    final o = rig.project(e.pos);
+    if (o == null || o.pos.distance > 2) return;
+    final w = sprites.smoke.width / 4, grow = 1 - math.pow(1 - e.t, 3).toDouble();
+    final appear = (e.age / .04).clamp(0.0, 1.0), fade = math.pow(1 - e.t, 1.6).toDouble();
+    final h = e.size * (.25 + grow * 1.25) / o.depth * rig.focal / 2, a = e.seed + e.t * .35;
+    final x = Offset(math.cos(a) * h, math.sin(a) * h);
+    _dusts.add(o.pos, x, Offset(-x.dy, x.dx), Rect.fromLTWH(w * (e.seed % 4), 0, w, sprites.smoke.height.toDouble()), shade(e.tint, l, 1.35, appear * fade * .62));
+  }
+
+  void _chip(CameraRig rig, Effect e, SceneLight l) {
+    final o = rig.project(e.pos);
+    if (o == null) return;
+    final r = e.size / o.depth * rig.focal, still = e.vel.length == 0, turn = still ? e.seed * 1.0 : e.seed + e.age * (8 + e.seed % 17);
+    // Un éclat est un petit morceau irrégulier qui montre tour à tour ses faces claires et sombres.
+    final tint = e.tint, base = tint == null ? Color.lerp(GameColors.ink, GameColors.hud, .25 + l.level * .5)! : Color(tint);
+    final face = still ? .5 : .5 + .5 * math.sin(turn * 1.7);
+    final color = Color.lerp(Color.lerp(base, GameColors.ink, .45)!, Color.lerp(base, GameColors.hud, .22)!, face)!;
+    final flat = still ? .45 : .55 + .45 * math.cos(turn).abs();
+    Offset corner(int i) {
+      final a = turn + i * 1.571, k = r * (.6 + ((e.seed * (i + 3)) % 7) / 12);
+      return o.pos + Offset(math.cos(a) * k, math.sin(a) * k * flat);
+    }
+
+    _chips.quad(corner(0), corner(1), corner(2), corner(3), Rect.zero, color.withValues(alpha: ((1 - e.t) * 4).clamp(0, 1)).toARGB32());
+  }
+
+  /// La flamme éclaire un instant tout ce qui est proche, y compris l'image réelle.
+  void _muzzleLight(Canvas c, double aspect) {
+    final s = engine.sinceShot;
+    if (s > .05 || !engine.alive) return;
+    final a = .20 * (1 - s / .05), at = Offset(aspect * .12, .22);
+    c.drawRect(Rect.fromCenter(center: Offset.zero, width: aspect * 1.05, height: 1.05), Paint()
+      ..blendMode = BlendMode.plus
+      ..shader = ui.Gradient.radial(at, aspect * .62, [GameColors.spark.withValues(alpha: a), GameColors.accent.withValues(alpha: a * .25), GameColors.accent.withValues(alpha: 0)], [0, .45, 1]));
+  }
+
+  void _smoke(Canvas c, CameraRig rig, Effect e, SceneLight l) {
+    final o = rig.project(e.pos);
+    if (o == null) return;
+    final w = sprites.smoke.width / 4;
+    c
+      ..save()
+      ..translate(o.pos.dx, o.pos.dy)
+      ..rotate(e.seed + e.t * .5);
+    _image(c, sprites.smoke, e.size * (.45 + e.t) / o.depth * rig.focal, l.filter(), src: Rect.fromLTWH(w * (e.seed % 4), 0, w, sprites.smoke.height.toDouble()), alpha: (1 - e.t) * .75);
+    c.restore();
+  }
+
+  void _explosion(Canvas c, CameraRig rig, Effect e) {
+    final o = rig.project(e.pos);
+    if (o == null) return;
+    final i = (e.t * 20).floor().clamp(0, 19), w = sprites.explosion.width / 5, h = sprites.explosion.height / 4;
+    final size = e.size * 1.5 / o.depth * rig.focal;
+    c
+      ..save()
+      ..translate(o.pos.dx, o.pos.dy);
+    if (e.t < .22) {
+      c.drawCircle(Offset.zero, size * 1.3, Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(Offset.zero, size * 1.3, [GameColors.accent.withValues(alpha: .65 * (1 - e.t / .22)), GameColors.accent.withValues(alpha: 0)]));
+    }
+    c.rotate(e.seed.toDouble());
+    _image(c, sprites.explosion, size, null, src: Rect.fromLTWH(w * (i % 5), h * (i ~/ 5), w, h));
+    c.restore();
+  }
+
+  void _spark(Canvas c, CameraRig rig, Effect e) {
+    final a = rig.project(e.pos), b = rig.project(e.pos - e.vel * .022);
+    if (a == null || b == null) return;
+    final hot = e.kind == EffectKind.spark;
+    c.drawLine(b.pos, a.pos, Paint()
+      ..strokeWidth = (hot ? .010 : .022) / a.depth * rig.focal
+      ..strokeCap = StrokeCap.round
+      ..blendMode = hot ? BlendMode.plus : BlendMode.srcOver
+      ..color = (hot ? GameColors.spark : GameColors.ink).withValues(alpha: 1 - e.t));
+  }
+
+  void _tracer(Canvas c, CameraRig rig, Effect e) {
+    final from = e.pos, to = e.to!;
+    final head = V3.lerp(from, to, math.min(1, e.t * 1.3)), tail = V3.lerp(from, to, math.max(0, e.t * 1.3 - .45));
+    final a = rig.project(tail), b = rig.project(head);
+    if (a == null || b == null) return;
+    c.drawLine(a.pos, b.pos, Paint()
+      ..strokeCap = StrokeCap.round
+      ..blendMode = BlendMode.plus
+      ..strokeWidth = .012
+      ..shader = ui.Gradient.linear(a.pos, b.pos, [GameColors.danger.withValues(alpha: 0), GameColors.tracer]));
+  }
+
+  @override
+  bool shouldRepaint(WorldPainter old) => old.engine != engine || old.sprites != sprites;
+}
+
+/// Hangar à 360° affiché quand la caméra n'est pas disponible : le jeu reste jouable.
+class RoomPainter extends CustomPainter {
+  RoomPainter({required this.engine, required this.sprites, required super.repaint});
+  final GameEngine engine;
+  final SpriteStore sprites;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final room = sprites.room;
+    if (room == null) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = GameColors.ink);
+      return;
+    }
+    const nx = 36, ny = 18;
+    final rig = engine.rig, aspect = size.width / size.height, w = room.width.toDouble(), h = room.height.toDouble();
+    final pos = <Offset>[], tex = <Offset>[], idx = <int>[];
+    for (var j = 0; j <= ny; j++) {
+      double? previous;
+      for (var i = 0; i <= nx; i++) {
+        final s = Offset((i / nx - .5) * aspect, j / ny - .5);
+        final d = rig.ray(s);
+        var u = math.atan2(d.x, d.y) / (2 * math.pi) + .5;
+        // Pas de saut à la jointure de l'image : on déroule l'angle le long de la ligne.
+        previous ??= tex.isEmpty ? u : tex[tex.length - nx - 1].dx / w;
+        u += (previous - u).roundToDouble();
+        previous = u;
+        pos.add(Offset(size.width * i / nx, size.height * j / ny));
+        tex.add(Offset(u * w, (.5 - math.asin(d.z.clamp(-1.0, 1.0)) / math.pi) * h));
+        if (i < nx && j < ny) {
+          final a = j * (nx + 1) + i;
+          idx.addAll([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]);
+        }
+      }
+    }
+    canvas.drawVertices(
+      ui.Vertices(ui.VertexMode.triangles, pos, textureCoordinates: tex, indices: idx),
+      BlendMode.srcOver,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..shader = ImageShader(room, TileMode.repeated, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium),
+    );
+  }
+
+  @override
+  bool shouldRepaint(RoomPainter old) => old.engine != engine;
+}
