@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:ar_war/features/game/engine/body_target.dart';
 import 'package:ar_war/features/game/engine/drone.dart';
 import 'package:ar_war/features/game/engine/game_engine.dart';
 import 'package:ar_war/features/game/engine/math3d.dart';
@@ -29,12 +30,15 @@ class SceneLight {
 
 /// Tout ce qui est posé dans le monde réel : impacts, ravitaillement, drones, explosions.
 class WorldPainter extends CustomPainter {
-  WorldPainter({required this.engine, required this.sprites, required this.light, required super.repaint});
+  WorldPainter({required this.engine, required this.sprites, required this.light, required super.repaint, this.thermal = false});
+
+  /// Vision thermique : les personnes et les moteurs rayonnent.
+  final bool thermal;
   final GameEngine engine;
   final SpriteStore sprites;
   final SceneLight Function() light;
   final _decals = Decals();
-  final _dusts = QuadBatch(), _chips = QuadBatch();
+  final _dusts = QuadBatch(), _chips = QuadBatch(), _clouds = QuadBatch();
 
   static final _paint = Paint()..filterQuality = FilterQuality.medium;
 
@@ -51,6 +55,7 @@ class WorldPainter extends CustomPainter {
     final l = light();
     final rig = engine.rig;
 
+    if (thermal) _heat(canvas, rig);
     _decals.draw(canvas, engine, rig, sprites, (tint, alpha) => shade(tint, l, 1.25, alpha));
     for (final p in engine.pickups) {
       _pickup(canvas, rig, p, l, size.width / size.height);
@@ -63,12 +68,14 @@ class WorldPainter extends CustomPainter {
         ..save()
         ..translate(p.pos.dx, p.pos.dy)
         ..rotate(g.spin);
-      _image(canvas, sprites.grenade, h, l.filter());
+      _image(canvas, sprites.grenades[g.kind]!, h, l.filter());
       canvas.restore();
     }
-    final order = [...engine.drones]..sort((a, b) => b.distance.compareTo(a.distance));
-    for (final d in order) {
-      _drone(canvas, rig, d, l);
+    // Du plus loin au plus proche : la fumée cache les drones qui sont derrière elle.
+    final order = <(double, Object)>[for (final d in engine.drones) (d.distance, d), for (final s in engine.clouds) (s.pos.length, s)]..sort((a, b) => b.$1.compareTo(a.$1));
+    for (final (_, o) in order) {
+      if (o is Drone) _drone(canvas, rig, o, l);
+      if (o is SmokeCloud) _cloud(canvas, rig, o, l);
     }
     for (final e in engine.effects) {
       switch (e.kind) {
@@ -80,6 +87,8 @@ class WorldPainter extends CustomPainter {
           _smoke(canvas, rig, e, l);
         case EffectKind.explosion:
           _explosion(canvas, rig, e);
+        case EffectKind.flare:
+          _flare(canvas, rig, e);
         case EffectKind.spark || EffectKind.debris:
           _spark(canvas, rig, e);
         case EffectKind.tracer:
@@ -92,6 +101,79 @@ class WorldPainter extends CustomPainter {
     _dusts.draw(canvas, sprites.smoke);
     _muzzleLight(canvas, size.width / size.height);
     canvas.restore();
+  }
+
+  /// Chaleur du corps : des halos doux sur les points détectés, que le filtre thermique rend jaunes.
+  void _heat(Canvas c, CameraRig rig) {
+    final b = engine.bodyAt(engine.time - GameEngine.displayDelay);
+    if (b == null) return;
+    Offset? at(int i) {
+      final r = b.rays[i];
+      return r == null ? null : rig.project(r * 4)?.pos;
+    }
+
+    final ls = at(Joint.leftShoulder), rs = at(Joint.rightShoulder);
+    if (ls == null || rs == null) return;
+    final lh = at(Joint.leftHip), rh = at(Joint.rightHip), top = (ls + rs) / 2;
+    final low = lh != null && rh != null ? (lh + rh) / 2 : top + Offset(0, (ls - rs).distance * 1.4);
+    final size = math.max((ls - rs).distance, (low - top).distance * .62);
+    void glow(Offset? o, double r, double a) {
+      if (o == null) return;
+      c.drawCircle(o, r, Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(o, r, [GameColors.hud.withValues(alpha: a), GameColors.hud.withValues(alpha: a * .75), GameColors.hud.withValues(alpha: 0)], [0, .45, 1]));
+    }
+
+    glow(at(Joint.nose), size * .55, .60);
+    for (final t in const [.05, .5, .95]) {
+      glow(Offset.lerp(top, low, t), size * .75, .34);
+    }
+    for (final (i, j) in const [
+      (Joint.leftShoulder, Joint.leftElbow), (Joint.leftElbow, Joint.leftWrist), (Joint.rightShoulder, Joint.rightElbow), (Joint.rightElbow, Joint.rightWrist),
+      (Joint.leftHip, Joint.leftKnee), (Joint.leftKnee, Joint.leftAnkle), (Joint.rightHip, Joint.rightKnee), (Joint.rightKnee, Joint.rightAnkle),
+    ]) {
+      final p = at(i), q = at(j);
+      if (p == null || q == null) continue;
+      glow(Offset.lerp(p, q, .5), size * .34, .26);
+      glow(q, size * .28, .24);
+    }
+  }
+
+  /// Nuage de fumée : de grosses bouffées qui tournent lentement, dessinées en une seule fois.
+  void _cloud(Canvas c, CameraRig rig, SmokeCloud s, SceneLight l) {
+    final w = sprites.smoke.width / 4, grow = .30 + .70 * Curves.easeOutCubic.transform((s.age / 1.4).clamp(0, 1)), n = engine.light ? 9 : 14;
+    // Cœur opaque : c'est lui qui cache la personne, les bouffées lui donnent son relief.
+    final core = rig.project(s.pos);
+    if (core != null && core.pos.distance < 3) {
+      final r = SmokeCloud.radius * 1.15 * grow / core.depth * rig.focal, tone = Color(shade(null, l, 1, 1));
+      Color at(double a) => tone.withValues(alpha: a * s.density);
+      c
+        ..save()
+        ..translate(core.pos.dx, core.pos.dy)
+        ..scale(1, 1.15)
+        ..drawCircle(Offset.zero, r, Paint()..shader = ui.Gradient.radial(Offset.zero, r, [at(.97), at(.93), at(.55), at(0)], [0, .45, .75, 1]))
+        ..restore();
+    }
+    for (var i = 0; i < n; i++) {
+      // Réparties en spirale, donc sans trou au milieu.
+      final a = i * 2.4 + s.seed + s.age * .10, r = SmokeCloud.radius * .82 * math.sqrt((i + .5) / n) * grow;
+      final side = V3(s.pos.y, -s.pos.x, 0).normalized;
+      final o = rig.project(s.pos + side * (math.cos(a) * r) + V3(0, 0, math.sin(a) * r * 1.05 + s.age * .02));
+      if (o == null || o.pos.distance > 3) continue;
+      final h = (.95 + .35 * ((s.seed + i * 7) % 5) / 4) * grow / o.depth * rig.focal * .72, spin = a * 1.7 + s.age * (i.isEven ? .22 : -.18);
+      final x = Offset(math.cos(spin) * h, math.sin(spin) * h);
+      _clouds.add(o.pos, x, Offset(-x.dy, x.dx), Rect.fromLTWH(w * ((s.seed + i) % 4), 0, w, sprites.smoke.height.toDouble()), shade(null, l, 1, s.density * (engine.light ? .95 : .85)));
+    }
+    _clouds.draw(c, sprites.smoke);
+  }
+
+  void _flare(Canvas c, CameraRig rig, Effect e) {
+    final o = rig.project(e.pos);
+    if (o == null) return;
+    final r = e.size * (1 + e.t) / o.depth * rig.focal, a = (1 - e.t) * (1 - e.t);
+    c.drawCircle(o.pos, r, Paint()
+      ..blendMode = BlendMode.plus
+      ..shader = ui.Gradient.radial(o.pos, r, [GameColors.hud.withValues(alpha: a), GameColors.hud.withValues(alpha: a * .55), GameColors.hud.withValues(alpha: 0)], [0, .3, 1]));
   }
 
   void _image(Canvas c, ui.Image i, double h, ColorFilter? f, {Rect? src, double alpha = 1, BlendMode mode = BlendMode.srcOver}) {
@@ -181,7 +263,7 @@ class WorldPainter extends CustomPainter {
       ..rotate(roll + d.spin * .5);
     if (mirrored) c.scale(-1, 1);
     final burn = d.dying == null ? 0.0 : -.25;
-    _image(c, sprites.drones[d.kind]![index], h, l.filter(boost: burn, flash: d.hitFlash * .8), alpha: 1 - ((d.dying ?? 0) / 1.3 - .6).clamp(0, 1) * 2.5);
+    _image(c, sprites.drones[d.kind]![index], h, l.filter(boost: burn, flash: math.max(d.hitFlash * .8, thermal ? .55 : 0)), alpha: 1 - ((d.dying ?? 0) / 1.3 - .6).clamp(0, 1) * 2.5);
     // Œil qui se charge avant le tir : le signal pour bouger.
     if (d.charging > 0 && index < 4) {
       final g = Paint()
@@ -297,7 +379,7 @@ class WorldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WorldPainter old) => old.engine != engine || old.sprites != sprites;
+  bool shouldRepaint(WorldPainter old) => old.engine != engine || old.sprites != sprites || old.thermal != thermal;
 }
 
 /// Hangar à 360° affiché quand la caméra n'est pas disponible : le jeu reste jouable.

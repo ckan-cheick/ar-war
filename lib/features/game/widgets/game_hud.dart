@@ -1,6 +1,8 @@
 import 'package:ar_war/features/game/controllers/game_controller.dart';
 import 'package:ar_war/features/game/engine/game_engine.dart';
+import 'package:ar_war/features/game/engine/streak.dart';
 import 'package:ar_war/features/game/engine/weapon_spec.dart';
+import 'package:ar_war/features/game/widgets/vision.dart';
 import 'package:ar_war/features/multiplayer/net/net_session.dart';
 import 'package:ar_war/utils/device/haptics.dart';
 import 'package:ar_war/utils/theme/game_colors.dart';
@@ -36,10 +38,13 @@ class GameHud extends StatelessWidget {
                 ),
                 Align(alignment: Alignment.topRight, child: _Score(controller)),
                 Align(alignment: Alignment.topCenter, child: _Notice(g.notice)),
-                Align(alignment: const Alignment(-1, -.28), child: _Health(g)),
-                Align(alignment: const Alignment(1, -.28), child: _Ammo(g)),
+                // Écran brouillé : plus de santé ni de munitions, mais les boutons répondent toujours.
+                if (g.jammed <= 0) ...[
+                  Align(alignment: const Alignment(-1, -.28), child: _Health(g)),
+                  Align(alignment: const Alignment(1, -.28), child: _Ammo(g)),
+                ],
                 if (g.floater != null) Align(alignment: const Alignment(.12, -.16), child: _Damage(g.floater!)),
-                if (g.mode != GameMode.survival) Align(alignment: const Alignment(0, -.62), child: _TargetBar(controller)),
+                if (g.mode != GameMode.survival && g.jammed <= 0) Align(alignment: const Alignment(0, -.62), child: _TargetBar(controller)),
                 if (g.alive) ...[
                   // Clés fixes : l'apparition d'un nombre de dégâts ne doit pas recréer les boutons sous les doigts.
                   Align(key: const ValueKey('gauche'), alignment: Alignment.bottomLeft, child: _LeftThumb(controller)),
@@ -72,7 +77,19 @@ class _TopLeft extends StatelessWidget {
           child: const SizedBox.square(dimension: 48, child: Center(child: Icon(IconsaxPlusBold.pause_circle, color: GameColors.hud, size: 28))),
         ),
       ),
-      const SizedBox(width: 4),
+      Semantics(
+        button: true,
+        label: 'Changer de vision',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: c.nextVision,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(child: Icon(c.vision.value == Vision.normal ? IconsaxPlusLinear.eye : IconsaxPlusBold.eye, color: c.vision.value == Vision.normal ? GameColors.hud : GameColors.accent, size: 26)),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
       Text(clock(t), style: _number.copyWith(fontSize: 18, color: (g.duration > 0 || c.session != null) && t < 30 ? GameColors.danger : GameColors.hud)),
       if (g.mode == GameMode.survival && g.wave > 0) ...[
         const SizedBox(width: 14),
@@ -89,12 +106,16 @@ class _Score extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = c.session, g = c.engine;
+    final (reward, left) = StreakKind.next(s?.me?.streak ?? 0);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
       SizedBox(
         height: 48,
-        child: Center(
-          widthFactor: 1,
-          child: s == null
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (s != null) ...[
+            Text('${reward.label} DANS $left', style: _number.copyWith(fontSize: 12, color: left == 1 ? GameColors.accent : GameColors.hudDim)),
+            const SizedBox(width: 14),
+          ],
+          s == null
               ? Text(g.mode == GameMode.survival ? '${g.score} PTS' : '${g.kills} ÉLIM.', style: _number.copyWith(fontSize: 20))
               : s.rules.teams
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
@@ -102,12 +123,13 @@ class _Score extends StatelessWidget {
                       Text('  :  ', style: _number.copyWith(fontSize: 16, color: GameColors.hudDim)),
                       Text('${s.teamScore(1 - (s.me?.team ?? 0))}', style: _number.copyWith(fontSize: 22, color: GameColors.enemy)),
                     ])
-                  : Text('${s.me?.kills ?? 0} / ${s.rules.scoreLimit}', style: _number.copyWith(fontSize: 20)),
-        ),
+                  : Text(s.rules.scoreLimit > 0 ? '${s.me?.kills ?? 0} / ${s.rules.scoreLimit}' : '${s.me?.kills ?? 0}', style: _number.copyWith(fontSize: 20)),
+        ]),
       ),
       for (final f in c.feed.where((f) => g.time - f.at < 5))
         Padding(
-          padding: const EdgeInsets.only(bottom: 3),
+          // À gauche du compteur de balles, qui doit rester lisible.
+          padding: const EdgeInsets.only(bottom: 3, right: 84),
           child: _Plate(
             child: Text.rich(TextSpan(children: [
               TextSpan(text: f.killer, style: TextStyle(color: f.mine ? GameColors.accent : GameColors.hud)),
@@ -389,7 +411,35 @@ class _LeftThumb extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
       _Pad(size: 78, label: 'Viser', text: _word('VISER', 15), active: g.aiming, enabled: g.reload == null, onDown: () => act(g.toggleAim)),
       const SizedBox(width: 14),
-      _Pad(size: 54, label: 'Grenade', enabled: g.grenades > 0, badge: g.grenades, onDown: () => act(g.throwGrenade), text: Image.asset('assets/props/grenade.webp', width: 34, height: 34, fit: BoxFit.contain)),
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        Semantics(
+          button: true,
+          label: 'Changer de grenade, ${g.grenade.label.toLowerCase()}',
+          excludeSemantics: true,
+          onTap: () => act(g.nextGrenade),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => act(g.nextGrenade),
+            child: SizedBox(
+              width: 84,
+              height: 48,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(IconsaxPlusLinear.arrow_swap_horizontal, size: 18, color: GameColors.hud),
+                const SizedBox(height: 3),
+                Text(g.grenade.label, style: _number.copyWith(fontSize: 11)),
+              ]),
+            ),
+          ),
+        ),
+        _Pad(
+          size: 58,
+          label: 'Grenade ${g.grenade.label.toLowerCase()}',
+          enabled: g.grenadesLeft > 0,
+          badge: g.stock[g.grenade],
+          onDown: () => act(g.throwGrenade),
+          text: Image.asset('assets/props/${switch (g.grenade) { GrenadeKind.frag => 'grenade', GrenadeKind.flash => 'flash', GrenadeKind.smoke => 'smoke' }}.webp', width: 36, height: 36, fit: BoxFit.contain),
+        ),
+      ]),
     ]);
   }
 }

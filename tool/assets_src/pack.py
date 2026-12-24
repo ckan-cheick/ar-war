@@ -6,7 +6,8 @@ SRC, DST = sys.argv[1:3]; atlas = {}; total = 0
 def out(im, path, q=88):
     global total
     im.save(path, quality=q, method=6, alpha_quality=92) if im.mode == 'RGBA' else im.save(path, quality=q, method=6); total += os.path.getsize(path)
-for k in ('pistol', 'rifle', 'sniper'):
+if os.path.exists(f'{DST}/weapons/atlas.json'): atlas = json.load(open(f'{DST}/weapons/atlas.json'))  # les armes deja rangees restent
+for k in ('pistol', 'rifle', 'sniper', 'smg', 'shotgun'):
     meta = json.load(open(f'{SRC}/{k}.json')) if os.path.exists(f'{SRC}/{k}.json') else {}
     for name, m in meta.items():
         p = f'{SRC}/{k}_{name}.png'

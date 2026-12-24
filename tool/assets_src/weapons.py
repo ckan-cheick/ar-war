@@ -178,4 +178,58 @@ def sniper(M, hands=True):
     return P
 
 
-BUILD = dict(pistol=pistol, rifle=rifle, sniper=sniper)
+def smg(M, hands=True):
+    """Pistolet-mitrailleur : court, garde-main perfore, chargeur droit et fin."""
+    root, slide, mag = rifle_core(M, M['polymer'], True)
+    rail('rl', -1.2, 27, 2.35, 2.1, M['steel'], root)
+    box('ch', (3.7, 1.2, .6), (0, -1.7, 1.75), M['steel'], slide, .2)
+    hg = cyl('hg', 2.35, 13.6, (0, 25.4, -.2), M['steel'], root, bevel=.3)
+    cs = []
+    for i in range(4):
+        for k in range(6):
+            a = k * math.pi / 3 + (i % 2) * math.pi / 6; cs.append(cyl('c', .62, 3, (2.3 * math.cos(a), 21.2 + i * 2.9, -.2 + 2.3 * math.sin(a)), None, root, axis='X', bevel=0, rot=(0, -math.degrees(a), 0)))
+    cut(hg, cs)
+    cyl('inner', 1.35, 13, (0, 25.4, -.2), M['rubber'], root); tube('ring', 2.5, 1.0, 1.1, (0, 32.4, -.2), M['orange'], root, .15)
+    cyl('brl', .8, 6, (0, 35.4, -.2), M['steel'], root)
+    mb = cyl('mz', 1.35, 5.6, (0, 40.4, -.2), M['steel'], root, bevel=.15); cut(mb, [box('c', (4, .6, 1.0), (0, 39.2 + i * 1.25, .1), None, root, 0) for i in range(3)])
+    # chargeur droit, etroit
+    extrude('mg', [(12.0, -3.6), (16.9, -3.6), (18.4, -20.5), (13.7, -21.0)], 2.0, M['steel'], mag, bevel=.3, seg=4)
+    for k in range(5): box('win', (2.15, .5, 1.0), (0, 14.9 + k * .27, -8.6 - k * 2.2), M['brass'], mag, .12, rot=(-5, 0, 0))
+    box('mb', (2.6, 5.6, 1.0), (0, 16.1, -20.9), M['orange'], mag, .3, rot=(-6, 0, 0))
+    for i in range(3): cyl('rnd', .48, 2.8, (0, 14.4, -3.5 - i * .8), M['brass'], mag, bevel=.1)
+    s = red_dot(M, root, 8.6, 2.75)
+    P = dict(root=root, slide=slide, mag=mag, kind='smg', sight=s, muzzle=(0, 43.4, -.2), mag_axis=(0, -.08, -1))
+    if hands:
+        P['RH'] = grip_hand(root, M, (0, 0, -.6), elbow=(12, -34, -22)); P['LH'] = fore_hand(root, M, 26, -1.9, 2.3)
+    return P
+
+
+def shotgun(M, hands=True):
+    """Fusil a pompe a chargeur : canon et tube superposes, pompe en bois qui coulisse avec la main gauche."""
+    wood = mat('wood', (.155, .058, .020), 0, .42, bump=.18, bump_scale=5, wear=.15, wear_color=(.32, .17, .08), col_var=.45, coat=.35)
+    root, slide, mag = rifle_core(M, M['steel'], True)
+    rail('rl', -1.2, 17, 2.35, 2.1, M['steel'], root)
+    cyl('brl', 1.22, 46, (0, 41, .75), M['steel'], root, bevel=.12); cyl('bore', .92, .3, (0, 64.0, .75), M['rubber'], root); tube('crown', 1.24, .92, .6, (0, 63.9, .75), M['bright'], root)
+    # bouclier thermique ajoure
+    sh = extrude('shield', [(19.2, 1.4), (19.2, 2.15), (44, 2.15), (44.6, 1.6), (44.6, 1.4)], 2.9, M['steel'], root, bevel=.3, seg=4)
+    cut(sh, [box('c', (.75, 2.2, 3), (sx * .72, 22 + i * 3.4, 2), None, root, 0) for i in range(7) for sx in (-1, 1)])
+    cyl('tube', 1.12, 37, (0, 36.5, -1.75), M['steel'], root); cyl('cap', 1.3, 2.2, (0, 55.6, -1.75), M['steel'], root, bevel=.3); box('band', (1.2, 1.5, 4.6), (0, 51.5, -.5), M['steel'], root, .3)
+    cyl('bead', .32, .5, (0, 62.6, 2.2), M['orange'], root, axis='Z', bevel=.1)
+    # pompe
+    pump = extrude('pump', [(25.2, -3.7), (25.0, -.6), (25.8, .1), (40.4, .1), (41.4, -.8), (41.0, -3.5), (39.8, -4.1), (26.4, -4.2)], 4.3, wood, slide, bevel=.95, seg=6)
+    cut(pump, [box('c', (.5, .62, 2.7), (sx * 2.2, 28 + i * 1.35, -2.0), None, slide, 0) for i in range(8) for sx in (-1, 1)])
+    for sx in (-1, 1): box('bar', (.28, 12, .8), (sx * 1.35, 20.5, -1.7), M['bright'], slide, .08)
+    # chargeur large
+    extrude('mg', [(11.0, -3.6), (18.0, -3.6), (18.7, -14.8), (11.9, -15.3)], 2.75, M['polymer'], mag, bevel=.4, seg=4)
+    for k in range(3): box('rib', (3.0, 5.6, .4), (0, 15.0 + k * .2, -7.4 - k * 2.4), M['polymer'], mag, .12, rot=(-3, 0, 0))
+    box('mb', (3.2, 7.6, 1.0), (0, 15.3, -15.1), M['orange'], mag, .3, rot=(-4, 0, 0))
+    red = mat('hull', (.42, .02, .015), 0, .4)
+    for i in range(2): cyl('rnd', .95, 4.6, (0, 14.9, -3.3 - i * 1.7), red, mag, bevel=.1); cyl('rndb', .98, 1.2, (0, 12.4, -3.3 - i * 1.7), M['brass'], mag, bevel=.1)
+    s = red_dot(M, root, 8.6, 2.75)
+    P = dict(root=root, slide=slide, mag=mag, kind='shotgun', sight=s, muzzle=(0, 64.6, .75), mag_axis=(0, -.06, -1))
+    if hands:
+        P['RH'] = grip_hand(root, M, (0, 0, -.6), elbow=(12, -34, -22)); P['LH'] = fore_hand(root, M, 33, -2.2, 2.35)
+    return P
+
+
+BUILD = dict(pistol=pistol, rifle=rifle, sniper=sniper, smg=smg, shotgun=shotgun)

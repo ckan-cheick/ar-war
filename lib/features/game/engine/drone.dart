@@ -46,6 +46,16 @@ class Drone {
   double? dying; // secondes depuis la destruction (il tombe en fumant)
   double spin = 0;
 
+  /// Drone envoyé par un adversaire : qui, et comment il s'appelle.
+  String? owner, ownerName;
+
+  /// Il rompt le combat et s'éloigne.
+  bool leaving = false;
+  bool get gone => leaving && distance > 16;
+
+  /// Ébloui par une grenade : secondes pendant lesquelles il dérive sans tirer.
+  double stun = 0;
+
   late V3 _goal;
   double _wait = 2, _goalLeft = 0;
   int _burst = 0;
@@ -69,6 +79,21 @@ class Drone {
       vel = vel + V3(0, 0, -7.5 * dt);
       pos = pos + vel * dt;
       spin += dt * 5;
+      return DroneAction.none;
+    }
+    if (leaving) {
+      charging = 0;
+      vel = V3.lerp(vel, V3(pos.x, pos.y, 0).normalized * 5 + const V3(0, 0, 3), math.min(1, dt * 1.5));
+      pos = pos + vel * dt;
+      return DroneAction.none;
+    }
+    if (stun > 0) {
+      stun -= dt;
+      charging = 0;
+      _burst = 0;
+      _wait = 1.4;
+      vel = vel * math.exp(-2 * dt);
+      pos = pos + (vel + V3(math.sin(age * 7) * .5, math.cos(age * 6) * .5, 0)) * dt;
       return DroneAction.none;
     }
     if (kind == DroneKind.scout) {

@@ -105,4 +105,67 @@ void main() {
     });
     await t.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('série de trois : le drone de l\'adversaire arrive ici, puis le nôtre part chez lui', (t) async {
+    late NetSession host, guest;
+    await t.runAsync(() async {
+      host = await NetSession.host('Awa', port: 0, beacon: false);
+      guest = await NetSession.join(InternetAddress.loopbackIPv4, 'Moussa', port: host.boundPort);
+    });
+    final sent = <NetEvent>[];
+    final sub = guest.events.listen(sent.add);
+    host.setRules(const MatchRules(scoreLimit: 0));
+    await openApp(t, AppRoutes.room, arguments: host, size: const Size(780, 360));
+    await t.tap(find.text('Lancer la partie'));
+    await settle(t);
+    final c = Get.find<GameController>(), g = c.engine;
+    for (var i = 0; i < 80 && !c.ready.value; i++) {
+      await settle(t, rounds: 1);
+    }
+    Future<void> run(double seconds) async {
+      for (var i = 0; i < seconds * 20; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await settle(t, rounds: 1);
+    }
+
+    await run(4);
+    for (var i = 0; i < 3; i++) {
+      guest.sendHit(host.myId, 500, head: false);
+      await settle(t, rounds: 1);
+      expect(g.alive, isFalse);
+      expect(g.drones, isEmpty);
+      await run(5.2);
+    }
+    expect(host.players[guest.myId]!.streak, 3);
+    expect(g.drones.single.ownerName, 'Moussa');
+    await shot(t, 'duel_drone');
+
+    // À notre tour : trois éliminations, puis la frappe et le brouillage chez l'autre.
+    for (var i = 0; i < 2; i++) {
+      guest.reportDeath(host.myId, head: false);
+    }
+    await run(.2);
+    expect(find.text('DRONE DANS 1'), findsOneWidget);
+    guest.reportDeath(host.myId, head: false);
+    await run(.2);
+    expect(sent.whereType<NetStreak>().last.onMe, isTrue);
+    expect(find.text('3 DE SUITE : DRONE'), findsOneWidget);
+    await shot(t, 'duel_recompense');
+
+    // L'adversaire se cache : le nuage se pose là où on le voit. Puis il nous éblouit.
+    guest.sendSmoke();
+    await settle(t, rounds: 1);
+    guest.sendFlash(host.myId, 1);
+    await settle(t, rounds: 1);
+    expect(g.blind, greaterThan(1));
+
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(() async {
+      await sub.cancel();
+      await guest.close();
+      await host.close();
+    });
+    await t.pump(const Duration(seconds: 5));
+  });
 }

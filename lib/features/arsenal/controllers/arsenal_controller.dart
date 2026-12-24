@@ -22,10 +22,10 @@ class ArsenalController extends GetxController {
 
   /// Caractéristiques ramenées entre 0 et 1 pour les barres.
   static List<(String, double, String)> stats(WeaponSpec s) => [
-        ('Dégâts', (s.damage / 170).clamp(.08, 1), '${s.damage.round()}'),
-        ('Cadence', (s.roundsPerMinute / 700).clamp(.05, 1), '${s.roundsPerMinute.round()} /min'),
+        ('Dégâts', (s.damage * s.pellets / 170).clamp(.08, 1), s.pellets > 1 ? '${s.pellets} × ${s.damage.round()}' : '${s.damage.round()}'),
+        ('Cadence', (s.roundsPerMinute / 900).clamp(.05, 1), '${s.roundsPerMinute.round()} /min'),
         ('Portée', (s.falloffStart / 60).clamp(.05, 1), '${s.falloffStart.round()} m'),
-        ('Chargeur', s.magazine / 30, '${s.magazine}'),
+        ('Chargeur', s.magazine / 32, '${s.magazine}'),
         ('Rapidité de visée', (.16 / s.aimTime).clamp(.05, 1), '${(s.aimTime * 1000).round()} ms'),
       ];
 }

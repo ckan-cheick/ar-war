@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ar_war/features/game/engine/clothes_signature.dart';
+import 'package:ar_war/features/game/engine/streak.dart';
 import 'package:flutter/foundation.dart';
 
 enum NetPhase { connecting, lobby, playing, ended, closed }
@@ -16,9 +17,12 @@ class NetPlayer {
   double hp = 500;
   bool alive = true, online = true;
   int kills = 0, deaths = 0;
+
+  /// Éliminations d'affilée sans mourir, comptées par l'hôte.
+  int streak = 0;
   List<double>? signature;
 
-  Map<String, Object?> toJson() => {'i': id, 'n': name, 't': team, 'h': hp.round(), 'a': alive, 'o': online, 'k': kills, 'd': deaths, 's': signature?.map((e) => (e * 1000).round()).toList()};
+  Map<String, Object?> toJson() => {'i': id, 'n': name, 't': team, 'h': hp.round(), 'a': alive, 'o': online, 'k': kills, 'd': deaths, 'x': streak, 's': signature?.map((e) => (e * 1000).round()).toList()};
 
   static NetPlayer fromJson(Map<String, dynamic> j) => NetPlayer(id: j['i'] as String, name: j['n'] as String, team: j['t'] as int)
     ..hp = (j['h'] as num).toDouble()
@@ -26,6 +30,7 @@ class NetPlayer {
     ..online = j['o'] as bool
     ..kills = j['k'] as int
     ..deaths = j['d'] as int
+    ..streak = j['x'] as int? ?? 0
     ..signature = (j['s'] as List?)?.map((e) => (e as num) / 1000).toList();
 }
 
@@ -50,10 +55,29 @@ class NetHit extends NetEvent {
 
 /// Une élimination, visible par tous.
 class NetKill extends NetEvent {
-  NetKill(this.killer, this.victim, this.head);
+  NetKill(this.killer, this.victim, this.head, {this.byStreak = false});
   final NetPlayer? killer;
   final NetPlayer victim;
   final bool head;
+
+  /// Par un drone ou une frappe aérienne, pas par un tir.
+  final bool byStreak;
+}
+
+/// Un joueur a gagné une récompense de série. [onMe] : elle nous tombe dessus.
+class NetStreak extends NetEvent {
+  NetStreak(this.from, this.kind, {required this.onMe});
+  final NetPlayer from;
+  final StreakKind kind;
+  final bool onMe;
+}
+
+/// Un adversaire nous éblouit, ou se cache derrière de la fumée.
+class NetEffect extends NetEvent {
+  NetEffect(this.from, this.strength, {required this.smoke});
+  final NetPlayer from;
+  final double strength;
+  final bool smoke;
 }
 
 /// Partie en réseau local. Un téléphone héberge, les autres s'y connectent ; l'hôte tient le score et le temps,
@@ -249,20 +273,42 @@ class NetSession extends ChangeNotifier {
         } else {
           _send(_clients[to.id]?.socket, msg);
         }
+      case 'fx':
+        if (phase != NetPhase.playing) return;
+        final msg = {'c': 'fx', 'f': from, 'k': m['k'] == 'smoke' ? 'smoke' : 'flash', 's': (m['s'] as num? ?? 1).clamp(0, 1)};
+        for (final to in _against(p).where((e) => m['o'] == null || e.id == m['o'])) {
+          _tell(to.id, msg);
+        }
       case 'dead':
         if (phase != NetPhase.playing) return;
+        final byStreak = m['x'] == true;
         p
           ..alive = false
           ..hp = 0
+          ..streak = 0
           ..deaths += 1;
-        final killer = players[m['b']];
-        if (killer != null && killer.id != from) killer.kills++;
-        _broadcast({'c': 'kill', 'b': killer?.id, 'v': from, 'z': m['z'] == true});
+        final killer = players[m['b']], scored = killer != null && killer.id != from;
+        if (scored) killer.kills++;
+        // Les éliminations d'un drone ou d'une frappe comptent au score, mais ne nourrissent pas la série.
+        final reward = scored && !byStreak ? StreakKind.at(++killer.streak) : null;
+        _broadcast({'c': 'kill', 'b': killer?.id, 'v': from, 'z': m['z'] == true, 'x': byStreak});
         _changed();
         _flush();
         final best = rules.teams ? math.max(teamScore(0), teamScore(1)) : players.values.map((e) => e.kills).reduce(math.max);
-        if (rules.scoreLimit > 0 && best >= rules.scoreLimit) _end();
+        if (rules.scoreLimit > 0 && best >= rules.scoreLimit) return _end();
+        if (reward != null) _reward(killer!, reward);
     }
+  }
+
+  Iterable<NetPlayer> _against(NetPlayer p) => players.values.where((e) => e.id != p.id && e.online && (!rules.teams || e.team != p.team));
+
+  void _tell(String id, Map<String, Object?> m) => id == myId ? _onHostMessage(m.cast<String, dynamic>()) : _send(_clients[id]?.socket, m);
+
+  /// Le drone vise le meilleur adversaire ; le brouillage et la frappe les touchent tous.
+  void _reward(NetPlayer to, StreakKind kind) {
+    final foes = _against(to).toList()..sort((a, b) => b.kills - a.kills);
+    if (foes.isEmpty) return;
+    _broadcast({'c': 'streak', 'f': to.id, 'k': kind.name, 'o': [for (final f in kind == StreakKind.drone ? foes.take(1) : foes) f.id]});
   }
 
   void _broadcast(Map<String, Object?> m) {
@@ -316,6 +362,7 @@ class NetSession extends ChangeNotifier {
       p
         ..kills = 0
         ..deaths = 0
+        ..streak = 0
         ..hp = 500
         ..alive = true;
     }
@@ -368,7 +415,13 @@ class NetSession extends ChangeNotifier {
         if (from != null) _events.add(NetHit(from, (m['d'] as num).toDouble(), m['z'] == true));
       case 'kill':
         final v = players[m['v']];
-        if (v != null) _events.add(NetKill(players[m['b']], v, m['z'] == true));
+        if (v != null) _events.add(NetKill(players[m['b']], v, m['z'] == true, byStreak: m['x'] == true));
+      case 'streak':
+        final from = players[m['f']], kind = StreakKind.values.asNameMap()[m['k']];
+        if (from != null && kind != null) _events.add(NetStreak(from, kind, onMe: (m['o'] as List).contains(myId)));
+      case 'fx':
+        final from = players[m['f']];
+        if (from != null) _events.add(NetEffect(from, (m['s'] as num).toDouble(), smoke: m['k'] == 'smoke'));
     }
   }
 
@@ -417,7 +470,11 @@ class NetSession extends ChangeNotifier {
   void scanned(String id, List<double> signature) => _act({'c': 'scan', 'o': id, 's': signature.map((e) => (e * 1000).round()).toList()});
   void reportHealth(double hp, {required bool alive}) => _act({'c': 'hp', 'h': hp.round(), 'a': alive});
   void sendHit(String target, double damage, {required bool head}) => _act({'c': 'hit', 'o': target, 'd': damage, 'z': head});
-  void reportDeath(String? killer, {required bool head}) => _act({'c': 'dead', 'b': killer, 'z': head});
+  void reportDeath(String? killer, {required bool head, bool byStreak = false}) => _act({'c': 'dead', 'b': killer, 'z': head, 'x': byStreak});
+
+  /// Éblouit [target], ou dit à tous les adversaires qu'on se cache derrière de la fumée.
+  void sendFlash(String target, double strength) => _act({'c': 'fx', 'k': 'flash', 'o': target, 's': strength});
+  void sendSmoke() => _act({'c': 'fx', 'k': 'smoke'});
 
   /// Qui vient d'être touché ? Évident en 1 contre 1, sinon par la couleur des vêtements.
   NetPlayer? resolveTarget(List<double>? seen) {

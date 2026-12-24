@@ -5,7 +5,7 @@ class AppTexts {
   static const String appName = 'AR WAR';
 
   /// La même que dans pubspec.yaml (vérifié par un test).
-  static const String version = '1.7.1';
+  static const String version = '1.8.0';
 
   // Général
   static const String continueLabel = 'Continuer';

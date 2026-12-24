@@ -3,6 +3,7 @@ import 'package:ar_war/features/game/engine/game_engine.dart';
 import 'package:ar_war/features/game/services/body_camera.dart';
 import 'package:ar_war/features/game/widgets/camera_view.dart';
 import 'package:ar_war/features/game/widgets/game_hud.dart';
+import 'package:ar_war/features/game/widgets/vision.dart';
 import 'package:ar_war/features/game/widgets/weapon_painter.dart';
 import 'package:ar_war/features/game/widgets/world_painter.dart';
 import 'package:ar_war/utils/constants/text_strings.dart';
@@ -22,6 +23,9 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateMixin {
   final GameController c = Get.find();
   late final Ticker _ticker;
+
+  /// La scène garde son état quand le filtre de vision s'ajoute ou s'enlève autour d'elle.
+  final _scene = GlobalKey();
   Duration _last = Duration.zero;
 
   @override
@@ -54,10 +58,16 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             return Obx(() {
               if (c.loadError.value != null) return _Failed(c);
               if (!c.ready.value) return _Loading(c.loading.value);
-              return Stack(fit: StackFit.expand, children: [
+              final vision = c.vision.value, filter = vision.filter;
+              final scene = Stack(key: _scene, fit: StackFit.expand, children: [
                 _Backdrop(c),
-                RepaintBoundary(child: CustomPaint(painter: WorldPainter(engine: c.engine, sprites: c.sprites, light: () => c.light, repaint: c.frame), size: Size.infinite)),
+                RepaintBoundary(
+                    child: CustomPaint(painter: WorldPainter(engine: c.engine, sprites: c.sprites, light: () => c.light, repaint: c.frame, thermal: vision == Vision.thermal), size: Size.infinite)),
                 IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: WeaponPainter(engine: c.engine, sprites: c.sprites, light: () => c.light, repaint: c.frame), size: Size.infinite))),
+              ]);
+              return Stack(fit: StackFit.expand, children: [
+                filter == null ? scene : ColorFiltered(colorFilter: filter, child: scene),
+                IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: ScreenEffects(engine: c.engine, sprites: c.sprites, vision: vision, repaint: c.frame), size: Size.infinite))),
                 Listener(behavior: HitTestBehavior.opaque, onPointerMove: (e) => c.drag(e.delta, box.maxHeight)),
                 GameHud(controller: c, onPause: () => c.showMenu(true)),
                 if (c.countdown.value != null) _Countdown(c),

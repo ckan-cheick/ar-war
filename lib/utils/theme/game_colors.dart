@@ -21,5 +21,8 @@ abstract final class GameColors {
   static const brassDark = Color(0xFF5A3A12);
   static const brass = Color(0xFFB98A35);
   static const brassLight = Color(0xFFFFE9A8);
+  static const hullDark = Color(0xFF4A0D0A);
+  static const hull = Color(0xFFB32A20);
+  static const hullLight = Color(0xFFFF9A86);
   static const lens = Color(0xFF16241C);
 }

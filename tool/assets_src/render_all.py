@@ -5,13 +5,13 @@ from weapons import *
 from bpy_extras.object_utils import world_to_camera_view
 
 A = sys.argv[sys.argv.index('--') + 1:]
-JOB, OUT = A[0], A[1]; TH = int(A[2]) if len(A) > 2 else 6; PREV = len(A) > 3
+JOB, OUT = A[0], A[1]; TH = int(A[2]) if len(A) > 2 else 6; PREV = len(A) > 3 and A[3] == 'apercu'
 os.makedirs(OUT, exist_ok=True)
 
-HIP = dict(pistol=((5.2, 25.5, -7.6), (3, -4, 7)), rifle=((8.5, 24, -10.5), (3, -3, 5)), sniper=((8.5, 24, -12.5), (3, -3, 5)))
-ADS_D = dict(pistol=30, rifle=17, sniper=9)
-LH_TO_MAG = dict(pistol=(1.0, -3.5, -6.0), rifle=(.5, -14.5, -13.0), sniper=(.5, -13.0, -7.5))
-TRAVEL = dict(pistol=4.0, rifle=5.0, sniper=8.0)
+HIP = dict(pistol=((5.2, 25.5, -7.6), (3, -4, 7)), rifle=((8.5, 24, -10.5), (3, -3, 5)), sniper=((8.5, 24, -12.5), (3, -3, 5)), smg=((7.6, 23, -10.0), (3, -4, 6)), shotgun=((8.5, 23, -10.8), (3, -3, 5)))
+ADS_D = dict(pistol=30, rifle=17, sniper=9, smg=18, shotgun=17)
+LH_TO_MAG = dict(pistol=(1.0, -3.5, -6.0), rifle=(.5, -14.5, -13.0), sniper=(.5, -13.0, -7.5), smg=(.5, -9.5, -15.0), shotgun=(.5, -16.0, -10.0))
+TRAVEL = dict(pistol=4.0, rifle=5.0, sniper=8.0, smg=4.0, shotgun=7.0)
 
 
 def sm(a, b, t):
@@ -23,7 +23,9 @@ def pose(P, loc, rot, slide=0, mag=None, lh=None, lh_rot=(0, 0, 0)):
     P['slide'].location = (0, -slide, 0)
     if mag is None: P['mag'].location = (0, 0, 0)
     else: P['mag'].location = mag
-    P['LH'].location = lh or (0, 0, 0); P['LH'].rotation_euler = Euler([math.radians(a) for a in lh_rot])
+    lh = lh or (0, 0, 0)
+    if P['kind'] == 'shotgun': lh = (lh[0], lh[1] - slide, lh[2])  # la main tire la pompe
+    P['LH'].location = lh; P['LH'].rotation_euler = Euler([math.radians(a) for a in lh_rot])
 
 
 def L(a, b, t): return tuple(x + (y - x) * t for x, y in zip(a, b))
@@ -34,14 +36,18 @@ def frames(P):
     F = {}
     F['hip_0'] = lambda: pose(P, hl, hr)
     for i, (b, r, sl) in enumerate(((1.0, 1.0, 1.0), (.75, .8, .55), (.3, .35, 0))):
-        F[f'hip_f{i+1}'] = lambda b=b, r=r, sl=sl: pose(P, (hl[0], hl[1] - 2.4 * b, hl[2] + .5 * b), (hr[0] + 4.2 * r, hr[1] - 1.5 * r, hr[2] + .8 * r), 0 if k == 'sniper' else T * sl)
+        F[f'hip_f{i+1}'] = lambda b=b, r=r, sl=sl: pose(P, (hl[0], hl[1] - 2.4 * b, hl[2] + .5 * b), (hr[0] + 4.2 * r, hr[1] - 1.5 * r, hr[2] + .8 * r), 0 if k in ('sniper', 'shotgun') else T * sl)
     for i, t in enumerate((.28, .6, .86)):
         F[f'ads_t{i+1}'] = lambda t=t: pose(P, L(hl, al, t), L(hr, ar, t))
     if k != 'sniper':
         F['ads_0'] = lambda: pose(P, al, ar)
         for i, (b, sl) in enumerate(((1, 1), (.45, .3))):
-            F[f'ads_f{i+1}'] = lambda b=b, sl=sl: pose(P, (al[0], al[1] - 2.0 * b, al[2] + .25 * b), (1.1 * b, 0, 0), T * sl)
-    else:
+            F[f'ads_f{i+1}'] = lambda b=b, sl=sl: pose(P, (al[0], al[1] - 2.0 * b, al[2] + .25 * b), (1.1 * b, 0, 0), 0 if k == 'shotgun' else T * sl)
+    if k == 'shotgun':
+        for i, sl in enumerate((.45, 1, .55, .08)):
+            q = math.sin(math.pi * (i + .7) / 4.4)
+            F[f'bolt_{i}'] = lambda sl=sl, q=q: pose(P, (hl[0] - .6 * q, hl[1] - 1.2 * q, hl[2] + 1.2 * q), (hr[0] + 5 * q, hr[1] - 7 * q, hr[2] + 3 * q), T * sl)
+    if k == 'sniper':
         for i, sl in enumerate((.35, 1, .6, .1)):
             q = math.sin(math.pi * (i + .7) / 4.4)
             F[f'bolt_{i}'] = lambda sl=sl, q=q: pose(P, (hl[0] - 1.0 * q, hl[1] - 1.0 * q, hl[2] + 1.6 * q), (hr[0] + 5 * q, hr[1] + 16 * q, hr[2] + 4 * q), T * sl)
@@ -64,7 +70,8 @@ def frames(P):
             lr = L((0, 0, 0), (-8, 0, 6), go * (1 - home))
             sl = 0
             if k == 'pistol': sl = T * (sm(.0, .05, t)) * (1 - sm(.70, .74, t))
-            elif k == 'rifle': sl = T * (sm(.0, .05, t)) * (1 - sm(.72, .77, t))
+            elif k == 'shotgun': sl = T * sm(.82, .87, t) * (1 - sm(.89, .95, t))
+            elif k in ('rifle', 'smg'): sl = T * (sm(.0, .05, t)) * (1 - sm(.72, .77, t))
             else: sl = T * sm(.66, .72, t) * (1 - sm(.76, .82, t))
             pose(P, loc, rot, sl, mag, lh, lr)
         F[f'rel_{i:02d}'] = f
@@ -86,9 +93,11 @@ def weapon_job(k):
 
 
 def side_job():
-    for k in ('pistol', 'rifle', 'sniper'):
+    for k in A[4:] or ('pistol', 'rifle', 'sniper', 'smg', 'shotgun'):
         reset(); M = std_mats(); P = BUILD[k](M, hands=False); world(.55); sun((50, 0, -115), 4); sun((60, 0, 60), 3, color=(1, .75, .5))
         if k == 'pistol': camera((-62, 46, 16), (0, 8.4, -4.9), 24, (1400, 700))
+        elif k == 'smg': camera((-125, 88, 34), (0, 8, -7.5), 16, (1400, 800))
+        elif k == 'shotgun': camera((-150, 105, 40), (0, 20, -2.5), 13.5, (1400, 560))
         elif k == 'rifle': camera((-150, 105, 40), (0, 17, -4.5), 27, (1400, 560))
         else: camera((-165, 120, 45), (0, 28, -1.5), 30, (1400, 560))
         setup_render(48, threads=TH); render(os.path.join(OUT, f'side_{k}.png'))
@@ -158,6 +167,25 @@ def props_job():
     cyl('n', 1.7, 3, (0, 0, 6), M['steel'], g, axis='Z', bevel=.3); lv = extrude('lv', [(1.4, 7.6), (3.2, 7.2), (5.0, 4.6), (5.0, -3), (4.5, -3), (4.4, 4.2), (2.9, 6.4), (1.4, 6.8)], 1.6, M['bright'], g, bevel=.15); lv.rotation_euler = (0, 0, math.radians(-90))
     ring = tube('ri', 2.1, 1.75, .35, (-3.4, 0, 7), M['bright'], g); g.rotation_euler = (math.radians(8), math.radians(20), math.radians(15))
     cam.location = (0, -60, 18); cam.rotation_euler = (V((0, 0, 1)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(18); render(os.path.join(OUT, 'prop_grenade.png'))
+
+
+def nades_job():
+    """Grenade aveuglante et grenade fumigene."""
+    for kind in ('flash', 'smoke'):
+        reset(); M = std_mats(); world(1.0); sun((35, 25, 15), 3.6); camera((0, -60, 18), (0, 0, 1), 18, (512, 512)); setup_render(12 if PREV else 40, threads=TH); g = empty('nade')
+        if kind == 'flash':
+            body = mat('fb', (.20, .21, .215), .55, .38, bump=.06, wear=.5); band = mat('fbb', (.05, .22, .55), 0, .4, wear=.2)
+            b = cyl('b', 3.1, 11.5, (0, 0, -.6), body, g, axis='Z', bevel=.25, seg=96)
+            cut(b, [cyl('c', .85, 12, (0, 0, z), None, g, axis='X', bevel=0, rot=(0, 0, a)) for z in (-3.6, -.6, 2.4) for a in (30, 90, 150)])
+            cyl('core', 2.1, 10.5, (0, 0, -.6), M['rubber'], g, axis='Z'); cyl('t', 3.35, 1.3, (0, 0, 5.4), band, g, axis='Z', bevel=.3, seg=6); cyl('t2', 3.35, 1.3, (0, 0, -6.6), M['steel'], g, axis='Z', bevel=.3, seg=6)
+        else:
+            body = mat('sm', (.085, .095, .075), .15, .55, bump=.12, bump_scale=9, wear=.45, wear_color=(.32, .32, .31)); band = mat('smb', (.62, .62, .60), 0, .45, wear=.2)
+            cyl('b', 3.7, 13.0, (0, 0, -1), body, g, axis='Z', bevel=.7); cyl('w', 3.76, 3.2, (0, 0, -.6), band, g, axis='Z', bevel=.1)
+            for a in range(6): cyl('h', .42, .5, (2.4 * math.cos(a * math.pi / 3), 2.4 * math.sin(a * math.pi / 3), 5.5), M['orange'], g, axis='Z')
+        cyl('n', 1.5, 2.6, (0, 0, 6.8), M['steel'], g, axis='Z', bevel=.3)
+        lv = extrude('lv', [(1.2, 8.4), (3.0, 8.0), (4.6, 5.4), (4.6, -3), (4.1, -3), (4.0, 5.0), (2.7, 7.2), (1.2, 7.6)], 1.5, M['bright'], g, bevel=.15); lv.rotation_euler = (0, 0, math.radians(-90))
+        tube('ri', 2.0, 1.65, .35, (-3.2, 0, 7.8), M['bright'], g)
+        g.rotation_euler = (math.radians(8), math.radians(20), math.radians(15)); render(os.path.join(OUT, f'prop_{kind}.png'))
 
 
 def gear_job():
@@ -232,5 +260,5 @@ def room_job():
     setup_render(48, transparent=False, threads=TH); s.view_settings.look = 'AgX - Medium High Contrast'; s.render.resolution_percentage = 30 if PREV else 100; render(os.path.join(OUT, 'room.png'))
 
 
-{'side': side_job, 'drones': drones_job, 'props': props_job, 'gear': gear_job, 'hero': hero_job, 'room': room_job}.get(JOB, lambda: weapon_job(JOB))()
+{'side': side_job, 'drones': drones_job, 'props': props_job, 'gear': gear_job, 'nades': nades_job, 'hero': hero_job, 'room': room_job}.get(JOB, lambda: weapon_job(JOB))()
 print('JOB OK', JOB)

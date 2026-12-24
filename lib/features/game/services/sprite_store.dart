@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:ar_war/features/game/engine/drone.dart';
-import 'package:ar_war/features/game/engine/game_engine.dart' show PickupKind;
+import 'package:ar_war/features/game/engine/game_engine.dart' show GrenadeKind, PickupKind;
 import 'package:ar_war/features/game/engine/weapon_spec.dart';
 import 'package:flutter/services.dart';
 
@@ -20,7 +21,8 @@ class SpriteStore {
   final weapons = <WeaponId, Map<String, WeaponFrame>>{};
   final drones = <DroneKind, List<ui.Image>>{};
   final _all = <ui.Image>[];
-  late ui.Image flash, explosion, smoke, hole, scorch, hurt, grenade;
+  late ui.Image flash, explosion, smoke, hole, scorch, hurt, grenade, noise;
+  final grenades = <GrenadeKind, ui.Image>{};
   final pickups = <PickupKind, ui.Image>{};
   ui.Image? room;
   bool ready = false, _disposed = false;
@@ -38,9 +40,34 @@ class SpriteStore {
     return image;
   }
 
-  Future<void> load(List<WeaponId> loadout, {required bool withDrones, void Function(double)? progress}) async {
+  /// Grain d'image (parasites et vision nocturne), répété sur tout l'écran.
+  Future<ui.Image> _grain() async {
+    const side = 128;
+    final rng = math.Random(4), px = Uint8List(side * side * 4);
+    for (var i = 0; i < px.length; i += 4) {
+      final v = rng.nextInt(256);
+      px
+        ..[i] = v
+        ..[i + 1] = v
+        ..[i + 2] = v
+        ..[i + 3] = 255;
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(px);
+    final codec = await ui.ImageDescriptor.raw(buffer, width: side, height: side, pixelFormat: ui.PixelFormat.rgba8888).instantiateCodec();
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    buffer.dispose();
+    if (_disposed) {
+      image.dispose();
+      throw StateError('partie quittée');
+    }
+    _all.add(image);
+    return image;
+  }
+
+  Future<void> load(List<WeaponId> loadout, {required Set<DroneKind> withDrones, void Function(double)? progress}) async {
     final atlas = jsonDecode(await rootBundle.loadString('assets/weapons/atlas.json')) as Map<String, dynamic>;
-    final total = loadout.fold<int>(0, (s, w) => s + (atlas[w.name] as Map).length) + (withDrones ? 27 : 0) + 11;
+    final total = loadout.fold<int>(0, (s, w) => s + (atlas[w.name] as Map).length) + withDrones.length * 9 + 13;
     var done = 0;
     void step() => progress?.call(++done / total);
 
@@ -65,10 +92,8 @@ class SpriteStore {
       }
       weapons[w] = frames;
     }
-    if (withDrones) {
-      for (final k in DroneKind.values) {
-        drones[k] = await Future.wait([for (var i = 0; i < 9; i++) _load('assets/drones/${k.name}_$i.webp').whenComplete(step)]);
-      }
+    for (final k in withDrones) {
+      drones[k] = await Future.wait([for (var i = 0; i < 9; i++) _load('assets/drones/${k.name}_$i.webp').whenComplete(step)]);
     }
     Future<ui.Image> one(String p) => _load('assets/$p.webp').whenComplete(step);
     flash = await one('fx/flash');
@@ -78,6 +103,8 @@ class SpriteStore {
     scorch = await one('fx/scorch');
     hurt = await one('fx/hurt');
     grenade = await one('props/grenade');
+    grenades.addAll({GrenadeKind.frag: grenade, GrenadeKind.flash: await one('props/flash'), GrenadeKind.smoke: await one('props/smoke')});
+    noise = await _grain();
     pickups.addAll({
       PickupKind.ammo: await one('props/ammo'),
       PickupKind.medkit: await one('props/med'),

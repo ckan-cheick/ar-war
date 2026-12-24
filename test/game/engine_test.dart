@@ -167,7 +167,10 @@ void main() {
           if (i % 7 == 0) g.setTrigger(i % 14 == 0);
           if (!g.scoped) seen.add(g.weaponFrame);
         });
-        final ok = w == WeaponId.sniper ? (allowed.where((f) => f != 'ads_0' && !f.startsWith('ads_f')).toSet()..addAll(['bolt_0', 'bolt_1', 'bolt_2', 'bolt_3'])) : allowed;
+        final ok = {
+          ...allowed.where((f) => !w.spec.scoped || f != 'ads_0' && !f.startsWith('ads_f')),
+          if (w.spec.boltTime > 0) for (var i = 0; i < 4; i++) 'bolt_$i',
+        };
         expect(seen.difference(ok), isEmpty, reason: '$w');
       }
     });

@@ -5,14 +5,17 @@ import 'dart:math' as math;
 import 'package:ar_war/data/repositories/profile_repository.dart';
 import 'package:ar_war/features/game/controllers/match_result.dart';
 import 'package:ar_war/features/game/engine/body_target.dart';
+import 'package:ar_war/features/game/engine/drone.dart';
 import 'package:ar_war/features/game/engine/game_engine.dart';
 import 'package:ar_war/features/game/engine/math3d.dart';
+import 'package:ar_war/features/game/engine/streak.dart';
 import 'package:ar_war/features/game/engine/weapon_spec.dart';
 import 'package:ar_war/features/game/services/body_camera.dart';
 import 'package:ar_war/features/game/services/device_bridge.dart';
 import 'package:ar_war/features/game/services/sound_board.dart';
 import 'package:ar_war/features/game/services/sprite_store.dart';
 import 'package:ar_war/features/game/services/visual_tracking.dart';
+import 'package:ar_war/features/game/widgets/vision.dart';
 import 'package:ar_war/features/game/widgets/world_painter.dart';
 import 'package:ar_war/features/multiplayer/net/net_session.dart';
 import 'package:ar_war/routes/app_routes.dart';
@@ -60,6 +63,10 @@ class GameController extends GetxController with WidgetsBindingObserver {
   final loadError = RxnString();
   final countdown = RxnInt();
   final menuOpen = false.obs;
+  final vision = Vision.normal.obs;
+
+  /// Adversaires cachés par leur fumée : le nuage se pose dès qu'on les voit, avant l'heure donnée.
+  final _hidden = <String, double>{};
   final feed = <FeedLine>[];
 
   double aspect = 2, viewZoom = 1;
@@ -76,7 +83,8 @@ class GameController extends GetxController with WidgetsBindingObserver {
   int _shotId = -1;
   int _hudHash = 0;
   double _heartIn = 0, _reportIn = 0, _reported = GameEngine.maxHp;
-  String? _lastAttacker, killedBy;
+  String? killedBy;
+  bool _rotor = false;
   bool _lastHead = false, _left = false, _started = false;
 
   NetSession? get session => setup.session;
@@ -111,7 +119,7 @@ class GameController extends GetxController with WidgetsBindingObserver {
     try {
       final sounds = sound.load();
       final cam = camera.start(detectPeople: setup.mode != GameMode.survival, farPeople: true, sharp: ProfileRepository.instance.sharpCamera.value);
-      await sprites.load([for (final w in engine.weapons) w.id], withDrones: setup.mode == GameMode.survival, progress: (p) => loading.value = p);
+      await sprites.load([for (final w in engine.weapons) w.id], withDrones: switch (setup.mode) { GameMode.survival => DroneKind.values.toSet(), GameMode.duel => {DroneKind.striker}, GameMode.training => {} }, progress: (p) => loading.value = p);
       // Ni le son ni la caméra ne doivent bloquer l'entrée en jeu.
       await Future.wait([sounds, cam]).timeout(const Duration(seconds: 12), onTimeout: () => const []);
     } catch (e, s) {
@@ -158,7 +166,7 @@ class GameController extends GetxController with WidgetsBindingObserver {
       _reportHealth(dt);
     }
     frame.value++;
-    final h = Object.hash(Object.hash(engine.hp.ceil(), engine.armor.ceil(), engine.piercing), engine.ammo.mag, engine.ammo.spare, engine.ammo.id, engine.grenades, engine.reload != null, engine.aiming, engine.notice,
+    final h = Object.hash(Object.hash(engine.hp.ceil(), engine.armor.ceil(), engine.piercing), engine.ammo.mag, engine.ammo.spare, engine.ammo.id, Object.hash(engine.grenade, engine.stock[engine.grenade], engine.jammed > 0), engine.reload != null, engine.aiming, engine.notice,
         engine.floater?.value, engine.time.floor(), engine.wave, engine.score, engine.alive ? 0 : engine.respawnIn?.ceil(), engine.locked, engine.bodyHp, feed.length);
     if (h != _hudHash) {
       _hudHash = h;
@@ -246,6 +254,10 @@ class GameController extends GetxController with WidgetsBindingObserver {
     if (f == null || _left) return;
     _bodyDelay += (engine.time - _shotTime - _bodyDelay) * .1;
     engine.body = BodyTarget.fromScreen(f.toScreen(aspect, _shotZoom), _shotRig, _shotTime, signature: f.signature);
+    _hidden.removeWhere((_, until) => engine.time > until);
+    if (_hidden.isEmpty) return;
+    final who = session?.resolveTarget(f.signature)?.id, h = engine.body?.heading;
+    if (h != null && _hidden.remove(who) != null) engine.addCloud(V3(h.x, h.y, 0).normalized * math.max(1.2, engine.body!.distance - .4) + const V3(0, 0, -.35));
   }
 
   /// Regarder au doigt : complète les capteurs, et les remplace sur un appareil qui n'en a pas.
@@ -266,7 +278,8 @@ class GameController extends GetxController with WidgetsBindingObserver {
         DeviceBridge.vibrate(25, 70);
       }
     }
-    if (setup.mode == GameMode.survival && frame.value % 12 == 0) {
+    if ((_rotor || engine.drones.isNotEmpty) && frame.value % 12 == 0) {
+      _rotor = engine.drones.isNotEmpty;
       final live = engine.drones.where((d) => d.alive);
       if (live.isEmpty || engine.over || engine.paused) {
         sound.rotor(0, 0);
@@ -292,6 +305,12 @@ class GameController extends GetxController with WidgetsBindingObserver {
           case WeaponId.sniper:
             sound.play(Sfx.sniper0);
             DeviceBridge.vibrate(90, 255);
+          case WeaponId.shotgun:
+            sound.play(Sfx.shotgun0);
+            DeviceBridge.vibrate(80, 255);
+          case WeaponId.smg:
+            sound.playOneOf(const [Sfx.smg0, Sfx.smg1, Sfx.smg2], gain: .85);
+            DeviceBridge.vibrate(18, 170);
         }
       case GameEventType.impact:
         // Le son du mur arrive un peu après la détonation, plus faible de loin.
@@ -310,7 +329,7 @@ class GameController extends GetxController with WidgetsBindingObserver {
       case GameEventType.slide || GameEventType.weaponSwap:
         sound.play(Sfx.slide, gain: .8);
       case GameEventType.bolt:
-        unawaited(Future<void>.delayed(const Duration(milliseconds: 220), () => sound.play(Sfx.bolt, gain: .8)));
+        unawaited(Future<void>.delayed(const Duration(milliseconds: 220), () => _left ? null : sound.play(e.weapon == WeaponId.shotgun ? Sfx.pump : Sfx.bolt, gain: .8)));
       case GameEventType.hit:
         sound.play(Sfx.hit, gain: .75);
       case GameEventType.headshot:
@@ -325,10 +344,10 @@ class GameController extends GetxController with WidgetsBindingObserver {
         sound.play(Sfx.whizz, gain: .6, pan: e.pan);
       case GameEventType.died:
         DeviceBridge.vibrate(500, 255);
-        killedBy = session?.players[_lastAttacker]?.name;
-        session?.reportDeath(_lastAttacker, head: _lastHead);
+        killedBy = session?.players[engine.lastBy]?.name;
+        session?.reportDeath(engine.lastBy, head: _lastHead && !engine.lastByStreak, byStreak: engine.lastByStreak);
       case GameEventType.respawned:
-        _lastAttacker = killedBy = null;
+        killedBy = null;
         _reported = -1;
         sound.play(Sfx.go, gain: .6);
       case GameEventType.droneCharge:
@@ -350,6 +369,24 @@ class GameController extends GetxController with WidgetsBindingObserver {
       case GameEventType.outgoingHit:
         final s = session, target = s?.resolveTarget(e.signature);
         if (target != null) s!.sendHit(target.id, e.amount, head: e.zone == HitZone.head);
+      case GameEventType.flashBang:
+        sound.play(Sfx.explosion, gain: (2.4 / math.max(3, e.amount)).clamp(.25, .7), pan: e.pan);
+        DeviceBridge.vibrate(90, 220);
+      case GameEventType.smokeOut:
+        sound.play(Sfx.hiss, gain: (3 / math.max(3, e.amount)).clamp(.35, .9), pan: e.pan);
+      case GameEventType.outgoingFlash:
+        final s = session, target = s?.resolveTarget(e.signature);
+        if (target != null) s!.sendFlash(target.id, e.amount);
+      case GameEventType.outgoingSmoke:
+        session?.sendSmoke();
+      case GameEventType.blinded:
+        sound.play(Sfx.blind);
+        DeviceBridge.vibrate(260, 200);
+      case GameEventType.streakIn:
+        sound.play(e.text == StreakKind.jam.name ? Sfx.jam : Sfx.alarm, gain: .9);
+        DeviceBridge.vibrate(160, 200);
+      case GameEventType.jet:
+        sound.play(Sfx.jet);
       case GameEventType.waveStart || GameEventType.notice:
         break;
       case GameEventType.ended:
@@ -363,15 +400,29 @@ class GameController extends GetxController with WidgetsBindingObserver {
     switch (e) {
       case NetHit():
         if (!_started || !engine.alive) return;
-        _lastAttacker = e.from.id;
         _lastHead = e.head;
-        engine.hurt(e.damage, killer: e.from.name);
+        engine.hurt(e.damage, killer: e.from.name, by: e.from.id);
       case NetKill():
         final s = session!;
         feed.add(FeedLine(e.killer?.name ?? '?', e.victim.name, head: e.head, mine: e.killer?.id == s.myId, at: engine.time));
         if (feed.length > 4) feed.removeAt(0);
-        if (e.killer?.id == s.myId) engine.confirmKill(e.victim.name, headshot: e.head);
+        if (e.killer?.id == s.myId) engine.confirmKill(e.victim.name, headshot: e.head, byStreak: e.byStreak);
         hud.value++;
+      case NetStreak():
+        if (!_started) return;
+        if (e.onMe) engine.receiveStreak(e.kind, by: e.from.id, name: e.from.name);
+        if (e.from.id == session!.myId) {
+          engine.say('${e.kind.kills} DE SUITE : ${e.kind.label}', 3);
+          sound.play(Sfx.reward);
+          DeviceBridge.vibrate(120, 220);
+        }
+      case NetEffect():
+        if (!_started) return;
+        if (e.smoke) {
+          _hidden[e.from.id] = engine.time + 6;
+        } else {
+          engine.blinded(e.strength, name: e.from.name);
+        }
     }
   }
 
@@ -392,6 +443,14 @@ class GameController extends GetxController with WidgetsBindingObserver {
     _reportIn = .25;
     _reported = engine.hp;
     s.reportHealth(engine.hp, alive: true);
+  }
+
+  /// Vision normale, nocturne, puis thermique.
+  void nextVision() {
+    Haptics.select();
+    vision.value = vision.value.next;
+    sound.play(Sfx.vision, gain: .8);
+    engine.say(switch (vision.value) { Vision.normal => 'VISION NORMALE', Vision.night => 'VISION NOCTURNE', Vision.thermal => 'VISION THERMIQUE' }, 1.4);
   }
 
   /// Adversaire actuellement dans le viseur (nom et santé).

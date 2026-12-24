@@ -8,12 +8,13 @@ import 'package:flutter/foundation.dart';
 /// Tous les sons du jeu. Tous synthétisés pour AR WAR (voir tool/assets_src/sfx.py).
 enum Sfx {
   pistol0, pistol1, pistol2, rifle0, rifle1, rifle2, sniper0, dry, magOut, magIn, slide, bolt, hit, headshot, kill, hurt, heartbeat,
-  impact0, impact1, impact2, shell, explosion, pin, droneFire, droneDown, droneLoop, whizz, pickup, tap, confirm, tick, go, victory, defeat, levelup;
+  impact0, impact1, impact2, shell, explosion, pin, droneFire, droneDown, droneLoop, whizz, pickup, tap, confirm, tick, go, victory, defeat, levelup,
+  shotgun0, smg0, smg1, smg2, pump, blind, hiss, jam, alarm, jet, vision, reward;
 
   String get path => 'audio/${name.replaceAllMapped(RegExp('[A-Z]|[0-9]'), (m) => '_${m[0]!.toLowerCase()}')}.wav';
 
   /// Nombre de lectures superposées (hors Android, où le système s'en charge).
-  int get voices => switch (this) { rifle0 || rifle1 || rifle2 || pistol0 || pistol1 || pistol2 || hit || droneFire || shell => 3, impact0 || impact1 || impact2 || explosion || headshot || droneDown || whizz || hurt => 2, _ => 1 };
+  int get voices => switch (this) { rifle0 || rifle1 || rifle2 || smg0 || smg1 || smg2 || pistol0 || pistol1 || pistol2 || hit || droneFire || shell => 3, impact0 || impact1 || impact2 || explosion || headshot || droneDown || whizz || hurt => 2, _ => 1 };
 }
 
 /// Sons du jeu. Sous Android, un lecteur natif reçoit un seul message par son (voir Sounds.kt) ; ailleurs, des lecteurs

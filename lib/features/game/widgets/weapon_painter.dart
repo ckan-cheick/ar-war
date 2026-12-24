@@ -52,7 +52,7 @@ class WeaponPainter extends CustomPainter {
 
     if (firing) {
       // La flamme est derrière l'arme : la carcasse la cache naturellement en visée.
-      final power = switch (e.ammo.id) { WeaponId.pistol => .34, WeaponId.rifle => .46, WeaponId.sniper => .70 } * (1 - e.aim * .45);
+      final power = e.spec.flame * (1 - e.aim * .45);
       final w = sprites.flash.width / 4, i = e.shots % 4;
       c
         ..save()
@@ -91,7 +91,7 @@ class WeaponPainter extends CustomPainter {
       c
         ..drawCircle(Offset.zero, .022, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(Offset.zero, .022, [GameColors.danger.withValues(alpha: .55 * a), GameColors.danger.withValues(alpha: 0)]))
         ..drawCircle(Offset.zero, .0042, Paint()..color = GameColors.danger.withValues(alpha: a));
-      if (e.ammo.id == WeaponId.rifle) c.drawCircle(Offset.zero, .036, Paint()..style = PaintingStyle.stroke..strokeWidth = .0022..color = GameColors.danger.withValues(alpha: .8 * a));
+      if (e.ammo.id != WeaponId.pistol) c.drawCircle(Offset.zero, .036, Paint()..style = PaintingStyle.stroke..strokeWidth = .0022..color = GameColors.danger.withValues(alpha: .8 * a));
     }
     c.restore();
   }
@@ -109,8 +109,13 @@ class WeaponPainter extends CustomPainter {
           RRect.fromRectAndCorners(Rect.fromCenter(center: Offset.zero, width: long, height: wide), topRight: Radius.circular(wide * .35), bottomRight: Radius.circular(wide * .35)),
           Paint()
             ..shader = ui.Gradient.linear(Offset(0, -wide / 2), Offset(0, wide / 2),
-                [lit(GameColors.brassDark), lit(GameColors.brass), lit(GameColors.brassLight), lit(GameColors.brass), lit(GameColors.brassDark)], [0, .22, .38, .62, 1]))
-      ..drawRect(Rect.fromLTWH(-long / 2, -wide * .56, long * .07, wide * 1.12), Paint()..color = lit(GameColors.brass))
+                [
+              for (final v in s.hull
+                  ? const [GameColors.hullDark, GameColors.hull, GameColors.hullLight, GameColors.hull, GameColors.hullDark]
+                  : const [GameColors.brassDark, GameColors.brass, GameColors.brassLight, GameColors.brass, GameColors.brassDark])
+                lit(v),
+            ], [0, .22, .38, .62, 1]))
+      ..drawRect(Rect.fromLTWH(-long / 2, -wide * .56, long * (s.hull ? .26 : .07), wide * 1.12), Paint()..color = lit(GameColors.brass))
       ..drawRect(Rect.fromLTWH(-long / 2 + long * .07, -wide * .5, long * .05, wide), Paint()..color = lit(GameColors.brassDark))
       ..restore();
   }
@@ -141,7 +146,7 @@ class WeaponPainter extends CustomPainter {
   void _crosshair(Canvas c) {
     final e = engine;
     if (e.aim < .5 && e.reload == null && e.swap == 0) {
-      final gap = .014 + e.spread * .9 + (e.sinceShot < .15 ? .012 * (1 - e.sinceShot / .15) : 0);
+      final gap = .014 + (e.spread + e.spec.pelletSpread * .8) * .9 + (e.sinceShot < .15 ? .012 * (1 - e.sinceShot / .15) : 0);
       final p = Paint()
         ..color = (e.locked ? GameColors.danger : GameColors.hud).withValues(alpha: 1 - e.aim * 2)
         ..strokeWidth = .0042
