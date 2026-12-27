@@ -1,0 +1,6 @@
+# Réglages locaux de Claude
+.claude/
+
+# Fichiers lourds ou de travail, gardés hors de GitHub
+ar-war/livraison/*.apk
+ar-war/Claude outputs/

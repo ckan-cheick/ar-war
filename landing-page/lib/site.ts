@@ -1,0 +1,33 @@
+/**
+ * Tout ce qui dépend de l'éditeur du jeu. À compléter avant la mise en ligne :
+ * les pages légales affichent « à compléter » tant qu'une valeur est vide.
+ */
+export const site = {
+  name: "AR War",
+  version: "1.8.1",
+  packageId: "com.cheickne.arwar",
+  /** Adresse publique du site, sans barre finale. */
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  /** Lien de la fiche Google Play. Vide : le site annonce « Bientôt sur Google Play ». */
+  playStoreUrl: "",
+  /** Nom de la personne ou de la société qui publie le jeu. */
+  publisher: "",
+  /** Adresse e-mail publique (support et demandes sur les données). */
+  contactEmail: "",
+  /** Pays de l'éditeur, pour le droit applicable. */
+  country: "",
+  /** Hébergeur du site, pour les mentions légales. */
+  host: "",
+  /** Date affichée sur les pages légales. */
+  updated: "27 décembre 2026",
+  year: 2026,
+} as const;
+
+export const legalLinks = [
+  { href: "/confidentialite", label: "Confidentialité" },
+  { href: "/conditions", label: "Conditions d'utilisation" },
+  { href: "/securite", label: "Jouer sans danger" },
+  { href: "/donnees", label: "Effacer mes données" },
+  { href: "/mentions-legales", label: "Mentions légales" },
+  { href: "/support", label: "Support" },
+] as const;

@@ -1,0 +1,383 @@
+@import "tailwindcss";
+
+/* Valeurs du site. Orange de marque repris du jeu : réservé aux actions. */
+:root {
+  --paper: #e9edef;
+  --paper-lift: #f6f8f9;
+  --ink: #0d1114;
+  --ink-soft: #4a545b;
+  --night: #0a0d10;
+  --night-lift: #14191d;
+  --snow: #eef2f4;
+  --snow-soft: #9ca8b0;
+  --fire: #ff5a1f;
+  --fire-lift: #ff7340;
+
+  --bg: var(--paper);
+  --lift: var(--paper-lift);
+  --fg: var(--ink);
+  --fg-soft: var(--ink-soft);
+  --rule: color-mix(in oklab, var(--fg) 14%, transparent);
+  --ghost: color-mix(in oklab, var(--fg) 9%, transparent);
+
+  --edge: clamp(20px, 4.4vw, 72px);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root[data-tone="night"],
+.tone-night {
+  --bg: var(--night);
+  --lift: var(--night-lift);
+  --fg: var(--snow);
+  --fg-soft: var(--snow-soft);
+}
+
+/* Écran large : même seuil que `tall` dans la scène 3D. */
+@custom-variant wide (@media (min-aspect-ratio: 9/10));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-lift: var(--lift);
+  --color-fg: var(--fg);
+  --color-soft: var(--fg-soft);
+  --color-rule: var(--rule);
+  --color-ghost: var(--ghost);
+  --color-fire: var(--fire);
+  --color-ink: var(--ink);
+  --font-sans: var(--font-roboto-condensed), "Arial Narrow", sans-serif;
+  --text-giant: clamp(2.6rem, min(15.2vw, 32svh), 24rem);
+  --text-huge: clamp(2.4rem, max(min(12.6vw, 3.6rem), 10vw), 11rem);
+  --text-title: clamp(2.1rem, max(min(10vw, 2.6rem), 5.6vw), 5.5rem);
+  --text-lead: clamp(1.25rem, 1.55vw, 1.6rem);
+  --text-body: 1.125rem;
+  --text-small: 0.95rem;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    transition: background-color 0.7s var(--out), color 0.7s var(--out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  a,
+  button,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 3px solid var(--fire);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--fire);
+    color: var(--ink);
+  }
+}
+
+@utility display {
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  line-height: 0.96;
+}
+@utility shell {
+  padding-inline: var(--edge);
+}
+/* Derrière et devant la scène 3D (fixe, au niveau 10). */
+@utility behind {
+  position: relative;
+  z-index: 0;
+}
+@utility front {
+  position: relative;
+  z-index: 20;
+}
+@utility scroll-quiet {
+  scrollbar-width: none;
+}
+@utility figures {
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  height: 100lvh;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s linear;
+}
+:root[data-stage="ready"] .stage {
+  opacity: 1;
+}
+
+/* Sections épinglées : la hauteur donne la durée, le contenu reste collé à l'écran. */
+.pin {
+  height: var(--length, 300svh);
+}
+.pin > .pinned {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+
+/* Étapes superposées : une seule visible à la fois. */
+.steps {
+  display: grid;
+}
+.steps > * {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(28px);
+  transition: opacity 0.25s linear, transform 0.25s ease-in, visibility 0s 0.25s;
+}
+.steps > [data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.45s 0.18s linear, transform 0.75s 0.18s var(--out), visibility 0s 0.18s;
+}
+.static-shot {
+  display: none;
+}
+
+/* Le texte à animer reste caché seulement si le script d'animation est là (voir layout.tsx). */
+.motion [data-split],
+.motion [data-rise] {
+  visibility: hidden;
+}
+
+.jam-bar {
+  position: absolute;
+  inset-inline: 0;
+  background: color-mix(in oklab, var(--night) 75%, transparent);
+  animation: jam 2.8s linear infinite;
+}
+@keyframes jam {
+  from {
+    transform: translateY(-20vh);
+  }
+  to {
+    transform: translateY(120vh);
+  }
+}
+
+.fire-button {
+  width: clamp(92px, 9vw, 132px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid var(--fg);
+  font-weight: 700;
+  font-style: italic;
+  font-size: clamp(1.3rem, 1.9vw, 1.75rem);
+  user-select: none;
+  touch-action: none;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s var(--out);
+}
+.fire-button:hover {
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.fire-button[data-hot="true"] {
+  background: var(--fg);
+  color: var(--bg);
+  transform: scale(0.95);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 14px 30px;
+  border-radius: 4px;
+  background: var(--fire);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 1.15rem;
+  transition: background-color 0.2s, transform 0.2s var(--out);
+}
+.button:hover {
+  background: var(--fire-lift);
+}
+.button:active {
+  transform: scale(0.97);
+}
+
+.link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 0.2s;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 0.4s var(--out), content-visibility 0.4s allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+}
+:root {
+  interpolate-size: allow-keywords;
+}
+
+/* Téléphone tenu à l'horizontale : tout doit tenir dans la hauteur d'une section épinglée. */
+@media (max-height: 560px) and (min-aspect-ratio: 9/10) {
+  :root {
+    --text-title: 1.6rem;
+    --text-lead: 1.05rem;
+    --text-body: 1rem;
+  }
+  .pin > .pinned {
+    padding-block: 1rem;
+    gap: 0.6rem;
+  }
+  .pinned [data-frame] {
+    max-width: 92svh;
+  }
+  .pinned dl,
+  .pinned article > p,
+  .pinned [role="group"] {
+    margin-top: 0.6rem;
+  }
+  #fin {
+    padding-block: 1.25rem;
+  }
+}
+
+/* Mouvement réduit : aucune scène épinglée, tout se lit à la suite avec les images du jeu. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    transition: none;
+  }
+  .stage,
+  .motion-only {
+    display: none !important;
+  }
+  .pin {
+    height: auto;
+  }
+  .pin > .pinned {
+    position: relative;
+    height: auto;
+    overflow: visible;
+    padding-block: 96px;
+  }
+  .steps {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 64px 48px;
+  }
+  .pinned .front {
+    max-width: none;
+  }
+  .stat-bar {
+    transform: scaleX(var(--part)) !important;
+  }
+  .pinned [data-frame] {
+    display: grid;
+    gap: 24px;
+    aspect-ratio: auto;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .steps > * {
+    grid-area: auto;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+  .static-shot {
+    display: block;
+  }
+  span.static-shot {
+    display: inline;
+  }
+  #accueil,
+  #fin {
+    min-height: 0;
+  }
+  #accueil .front {
+    padding-top: 0;
+  }
+}
+
+/* Pages d'information : une colonne de lecture calme. */
+.prose {
+  max-width: 68ch;
+}
+.prose h2 {
+  margin: 3.25rem 0 0.9rem;
+  font-size: var(--text-lead);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.prose p,
+.prose ul,
+.prose ol {
+  margin-top: 0.9rem;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.3rem;
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li {
+  margin-top: 0.45rem;
+}
+.prose a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.prose table {
+  margin-top: 1.2rem;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.prose th,
+.prose td {
+  padding: 0.8rem 1.2rem 0.8rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.prose dt {
+  margin-top: 1.1rem;
+  font-weight: 700;
+}
