@@ -60,7 +60,7 @@ export function Hero3D({ onReady }: { onReady: () => void }) {
   const { viewport } = useThree();
 
   const sim = useRef({
-    intro: 0, last: -1, recoil: 0, flash: 0, frame: 0, shot: 0, hit: -1, target: 0, nextBlast: 0,
+    time: 0, intro: 0, last: -1, recoil: 0, flash: 0, frame: 0, shot: 0, hit: -1, target: 0, nextBlast: 0,
     drones: FLIGHTS.map((_, i): Drone => ({ life: DRONE_LIFE, enter: -0.35 * i, fall: -1, shake: 0, x: 0, y: 0, r: 0, blast: -1 })),
     holes: Array.from({ length: HOLES }, () => 0),
     blasts: Array.from({ length: BLASTS }, () => 1),
@@ -86,8 +86,9 @@ export function Hero3D({ onReady }: { onReady: () => void }) {
     return { muzzle: place(...rigs.rifle.muzzle), port: place(2.5, 2, -4) };
   }, [rifle]);
 
-  useFrame(({ clock }, rawDt) => {
-    const dt = Math.min(rawDt, 0.05), t = clock.elapsedTime, s = sim.current;
+  useFrame((_, rawDt) => {
+    // Horloge propre à l'arme : celle de la scène repart à zéro après chaque pause, ce qui bloquait le tir.
+    const s = sim.current, dt = Math.min(rawDt, 0.05), t = (s.time += dt);
     const { width: vw, height: vh } = viewport;
     const tall = vw / vh < 0.9, inFinal = scroll.finalIn > 0, inHero = scroll.hero < 1 && !inFinal;
     const unit = tall ? Math.min(vw, vh * 0.52) : Math.min(vw, vh * 1.6);
