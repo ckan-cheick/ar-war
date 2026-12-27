@@ -3,7 +3,7 @@ description: "AR WAR : le jeu de tir en vue subjective dans le monde réel."
 # Empêche la publication accidentelle sur pub.dev.
 publish_to: "none"
 
-version: 1.8.0+11
+version: 1.8.1+12
 
 environment:
   sdk: ^3.8.1

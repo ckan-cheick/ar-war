@@ -219,48 +219,100 @@ class Surface {
 
   /// Une étape d'ajustement de la rotation et du déplacement. Renvoie l'ampleur de la correction, négative si impossible.
   double _solve(LumaLevel b, _Points p, double focal, Mat3 r0, V3 t0) {
-    final h = Float64List(36), g = Float64List(6), j = Float64List(6);
+    // Sommes gardées dans des variables simples, sans tableau ni fonction interne : mêmes calculs, bien plus vite.
+    double h00 = 0, h01 = 0, h02 = 0, h03 = 0, h04 = 0, h05 = 0, h11 = 0, h12 = 0, h13 = 0, h14 = 0, h15 = 0, h22 = 0, h23 = 0, h24 = 0, h25 = 0, h33 = 0, h34 = 0, h35 = 0, h44 = 0, h45 = 0, h55 = 0;
+    double g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0;
     final f = focal * b.w, ox = b.w / 2 - .5, oy = b.h / 2 - .5, w = b.w, maxX = b.w - 2.001, maxY = b.h - 2.001;
     final r = _r, tx = _t.x, ty = _t.y, tz = _t.z, nx = _n.x, ny = _n.y, nz = _n.z, px = b.px, gxs = b.gx, gys = b.gy;
+    final m0 = r[0], m1 = r[1], m2 = r[2], m3 = r[3], m4 = r[4], m5 = r[5], m6 = r[6], m7 = r[7], m8 = r[8];
+    final xs = p.x, ys = p.y, lums = p.i, weights = p.w, contrasts = p.g, count = p.n, gain = _gain, bias = _bias;
     double sw = 0, sa = 0, sb = 0, saa = 0, sab = 0;
     var seen = 0;
-    for (var i = 0; i < p.n; i++) {
-      final x = p.x[i], y = p.y[i], s = nx * x + ny * y + nz;
-      final a0 = r[0] * x + r[1] * y + r[2] + tx * s, a1 = r[3] * x + r[4] * y + r[5] + ty * s, a2 = r[6] * x + r[7] * y + r[8] + tz * s;
+    for (var i = 0; i < count; i++) {
+      final x = xs[i], y = ys[i], s = nx * x + ny * y + nz;
+      final a0 = m0 * x + m1 * y + m2 + tx * s, a1 = m3 * x + m4 * y + m5 + ty * s, a2 = m6 * x + m7 * y + m8 + tz * s;
       if (a2 < .05) continue;
       final z = 1 / a2, ux = a0 * z, uy = a1 * z, u = ux * f + ox, v = uy * f + oy;
       if (!(u >= 1 && v >= 1 && u < maxX && v < maxY)) continue;
       final ui = u.toInt(), vi = v.toInt(), k = vi * w + ui, fu = u - ui, fv = v - vi;
-      double at(Float32List q) {
-        final top = q[k] + (q[k + 1] - q[k]) * fu, low = q[k + w] + (q[k + w + 1] - q[k + w]) * fu;
-        return top + (low - top) * fv;
-      }
-
       // Un écart est toléré selon le contraste du point : décalé d'un pixel, un contour net change beaucoup.
-      final c = at(px), e = c - _gain * p.i[i] - _bias, near = 1 / (1 + e * e / (125 + p.g[i])), q = near * near * p.w[i];
+      final p0 = px[k], p1 = px[k + w], pt = p0 + (px[k + 1] - p0) * fu, pl = p1 + (px[k + w + 1] - p1) * fu;
+      final lum = lums[i], c = pt + (pl - pt) * fv, e = c - gain * lum - bias, near = 1 / (1 + e * e / (125 + contrasts[i])), q = near * near * weights[i], ql = q * lum;
       seen++;
       sw += q;
-      sa += q * p.i[i];
+      sa += ql;
       sb += q * c;
-      saa += q * p.i[i] * p.i[i];
-      sab += q * p.i[i] * c;
+      saa += ql * lum;
+      sab += ql * c;
       // Variation du pixel quand le point 3D bouge.
-      final dx = at(gxs) * f * z, dy = at(gys) * f * z, dz = -(dx * ux + dy * uy);
-      j[0] = dz * a1 - dy * a2;
-      j[1] = dx * a2 - dz * a0;
-      j[2] = dy * a0 - dx * a1;
-      j[3] = dx * s;
-      j[4] = dy * s;
-      j[5] = dz * s;
-      for (var m = 0; m < 6; m++) {
-        final qm = q * j[m];
-        g[m] += qm * e;
-        for (var o = m; o < 6; o++) {
-          h[m * 6 + o] += qm * j[o];
-        }
-      }
+      final u0 = gxs[k], u1 = gxs[k + w], ut = u0 + (gxs[k + 1] - u0) * fu, ul = u1 + (gxs[k + w + 1] - u1) * fu;
+      final v0 = gys[k], v1 = gys[k + w], vt = v0 + (gys[k + 1] - v0) * fu, vl = v1 + (gys[k + w + 1] - v1) * fu;
+      final dx = (ut + (ul - ut) * fv) * f * z, dy = (vt + (vl - vt) * fv) * f * z, dz = -(dx * ux + dy * uy);
+      final j0 = dz * a1 - dy * a2, j1 = dx * a2 - dz * a0, j2 = dy * a0 - dx * a1, j3 = dx * s, j4 = dy * s, j5 = dz * s;
+      final q0 = q * j0;
+      g0 += q0 * e;
+      h00 += q0 * j0;
+      h01 += q0 * j1;
+      h02 += q0 * j2;
+      h03 += q0 * j3;
+      h04 += q0 * j4;
+      h05 += q0 * j5;
+      final q1 = q * j1;
+      g1 += q1 * e;
+      h11 += q1 * j1;
+      h12 += q1 * j2;
+      h13 += q1 * j3;
+      h14 += q1 * j4;
+      h15 += q1 * j5;
+      final q2 = q * j2;
+      g2 += q2 * e;
+      h22 += q2 * j2;
+      h23 += q2 * j3;
+      h24 += q2 * j4;
+      h25 += q2 * j5;
+      final q3 = q * j3;
+      g3 += q3 * e;
+      h33 += q3 * j3;
+      h34 += q3 * j4;
+      h35 += q3 * j5;
+      final q4 = q * j4;
+      g4 += q4 * e;
+      h44 += q4 * j4;
+      h45 += q4 * j5;
+      final q5 = q * j5;
+      g5 += q5 * e;
+      h55 += q5 * j5;
     }
-    if (seen < 30 || seen < p.n * .25) return -1;
+    if (seen < 30 || seen < count * .25) return -1;
+    final h = Float64List(36)
+      ..[0] = h00
+      ..[1] = h01
+      ..[2] = h02
+      ..[3] = h03
+      ..[4] = h04
+      ..[5] = h05
+      ..[7] = h11
+      ..[8] = h12
+      ..[9] = h13
+      ..[10] = h14
+      ..[11] = h15
+      ..[14] = h22
+      ..[15] = h23
+      ..[16] = h24
+      ..[17] = h25
+      ..[21] = h33
+      ..[22] = h34
+      ..[23] = h35
+      ..[28] = h44
+      ..[29] = h45
+      ..[35] = h55;
+    final g = Float64List(6)
+      ..[0] = g0
+      ..[1] = g1
+      ..[2] = g2
+      ..[3] = g3
+      ..[4] = g4
+      ..[5] = g5;
     final va = saa - sa * sa / sw;
     _gain = va < 1 ? 1 : ((sab - sa * sb / sw) / va).clamp(.6, 1.6);
     _bias = (sb - _gain * sa) / sw;
@@ -285,40 +337,105 @@ class Surface {
   /// Affine l'angle du mur : quand on se déplace, le côté proche défile plus vite que le côté lointain.
   void _tilt(LumaLevel b, _Points p, double focal) {
     if (_t.length < .03) return;
-    final h = Float64List(36), g = Float64List(6), c = Float64List(6), j = Float64List(6);
-    double hh = 0, gg = 0;
+    double h00 = 0, h01 = 0, h02 = 0, h03 = 0, h04 = 0, h05 = 0, h11 = 0, h12 = 0, h13 = 0, h14 = 0, h15 = 0, h22 = 0, h23 = 0, h24 = 0, h25 = 0, h33 = 0, h34 = 0, h35 = 0, h44 = 0, h45 = 0, h55 = 0;
+    double g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0;
+    double c0 = 0, c1 = 0, c2 = 0, c3 = 0, c4 = 0, c5 = 0, hh = 0, gg = 0;
     final f = focal * b.w, ox = b.w / 2 - .5, oy = b.h / 2 - .5, w = b.w, maxX = b.w - 2.001, maxY = b.h - 2.001, r = _r;
-    for (var i = 0; i < p.n; i++) {
-      final x = p.x[i], y = p.y[i], s = _n.x * x + _n.y * y + _n.z, m = _side.x * x + _side.y * y + _side.z;
-      final a0 = r[0] * x + r[1] * y + r[2] + _t.x * s, a1 = r[3] * x + r[4] * y + r[5] + _t.y * s, a2 = r[6] * x + r[7] * y + r[8] + _t.z * s;
+    final m0 = r[0], m1 = r[1], m2 = r[2], m3 = r[3], m4 = r[4], m5 = r[5], m6 = r[6], m7 = r[7], m8 = r[8];
+    final tx = _t.x, ty = _t.y, tz = _t.z, nx = _n.x, ny = _n.y, nz = _n.z, sx = _side.x, sy = _side.y, sz = _side.z;
+    final px = b.px, gxs = b.gx, gys = b.gy, xs = p.x, ys = p.y, lums = p.i, weights = p.w, contrasts = p.g, count = p.n, gain = _gain, bias = _bias;
+    for (var i = 0; i < count; i++) {
+      final x = xs[i], y = ys[i], s = nx * x + ny * y + nz, m = sx * x + sy * y + sz;
+      final a0 = m0 * x + m1 * y + m2 + tx * s, a1 = m3 * x + m4 * y + m5 + ty * s, a2 = m6 * x + m7 * y + m8 + tz * s;
       if (a2 < .05) continue;
       final z = 1 / a2, ux = a0 * z, uy = a1 * z, u = ux * f + ox, v = uy * f + oy;
       if (!(u >= 1 && v >= 1 && u < maxX && v < maxY)) continue;
       final ui = u.toInt(), vi = v.toInt(), k = vi * w + ui, fu = u - ui, fv = v - vi;
-      double at(Float32List q) {
-        final top = q[k] + (q[k + 1] - q[k]) * fu, low = q[k + w] + (q[k + w + 1] - q[k + w]) * fu;
-        return top + (low - top) * fv;
-      }
-
-      final e = at(b.px) - _gain * p.i[i] - _bias, near = 1 / (1 + e * e / (125 + p.g[i])), q = near * near * p.w[i];
-      final dx = at(b.gx) * f * z, dy = at(b.gy) * f * z, dz = -(dx * ux + dy * uy);
-      j[0] = dz * a1 - dy * a2;
-      j[1] = dx * a2 - dz * a0;
-      j[2] = dy * a0 - dx * a1;
-      j[3] = dx * s;
-      j[4] = dy * s;
-      j[5] = dz * s;
-      final ja = (dx * _t.x + dy * _t.y + dz * _t.z) * m;
-      hh += q * ja * ja;
-      gg += q * ja * e;
-      for (var n = 0; n < 6; n++) {
-        g[n] += q * j[n] * e;
-        c[n] += q * j[n] * ja;
-        for (var o = n; o < 6; o++) {
-          h[n * 6 + o] += q * j[n] * j[o];
-        }
-      }
+      final p0 = px[k], p1 = px[k + w], pt = p0 + (px[k + 1] - p0) * fu, pl = p1 + (px[k + w + 1] - p1) * fu;
+      final e = pt + (pl - pt) * fv - gain * lums[i] - bias, near = 1 / (1 + e * e / (125 + contrasts[i])), q = near * near * weights[i];
+      final u0 = gxs[k], u1 = gxs[k + w], ut = u0 + (gxs[k + 1] - u0) * fu, ul = u1 + (gxs[k + w + 1] - u1) * fu;
+      final v0 = gys[k], v1 = gys[k + w], vt = v0 + (gys[k + 1] - v0) * fu, vl = v1 + (gys[k + w + 1] - v1) * fu;
+      final dx = (ut + (ul - ut) * fv) * f * z, dy = (vt + (vl - vt) * fv) * f * z, dz = -(dx * ux + dy * uy);
+      final j0 = dz * a1 - dy * a2, j1 = dx * a2 - dz * a0, j2 = dy * a0 - dx * a1, j3 = dx * s, j4 = dy * s, j5 = dz * s;
+      final ja = (dx * tx + dy * ty + dz * tz) * m, qa = q * ja;
+      hh += qa * ja;
+      gg += qa * e;
+      final q0 = q * j0;
+      g0 += q0 * e;
+      h00 += q0 * j0;
+      h01 += q0 * j1;
+      h02 += q0 * j2;
+      h03 += q0 * j3;
+      h04 += q0 * j4;
+      h05 += q0 * j5;
+      final q1 = q * j1;
+      g1 += q1 * e;
+      h11 += q1 * j1;
+      h12 += q1 * j2;
+      h13 += q1 * j3;
+      h14 += q1 * j4;
+      h15 += q1 * j5;
+      final q2 = q * j2;
+      g2 += q2 * e;
+      h22 += q2 * j2;
+      h23 += q2 * j3;
+      h24 += q2 * j4;
+      h25 += q2 * j5;
+      final q3 = q * j3;
+      g3 += q3 * e;
+      h33 += q3 * j3;
+      h34 += q3 * j4;
+      h35 += q3 * j5;
+      final q4 = q * j4;
+      g4 += q4 * e;
+      h44 += q4 * j4;
+      h45 += q4 * j5;
+      final q5 = q * j5;
+      g5 += q5 * e;
+      h55 += q5 * j5;
+      c0 += q0 * ja;
+      c1 += q1 * ja;
+      c2 += q2 * ja;
+      c3 += q3 * ja;
+      c4 += q4 * ja;
+      c5 += q5 * ja;
     }
+    final h = Float64List(36)
+      ..[0] = h00
+      ..[1] = h01
+      ..[2] = h02
+      ..[3] = h03
+      ..[4] = h04
+      ..[5] = h05
+      ..[7] = h11
+      ..[8] = h12
+      ..[9] = h13
+      ..[10] = h14
+      ..[11] = h15
+      ..[14] = h22
+      ..[15] = h23
+      ..[16] = h24
+      ..[17] = h25
+      ..[21] = h33
+      ..[22] = h34
+      ..[23] = h35
+      ..[28] = h44
+      ..[29] = h45
+      ..[35] = h55;
+    final g = Float64List(6)
+      ..[0] = g0
+      ..[1] = g1
+      ..[2] = g2
+      ..[3] = g3
+      ..[4] = g4
+      ..[5] = g5;
+    final c = Float64List(6)
+      ..[0] = c0
+      ..[1] = c1
+      ..[2] = c2
+      ..[3] = c3
+      ..[4] = c4
+      ..[5] = c5;
     for (var n = 0; n < 6; n++) {
       h[n * 7] = h[n * 7] * 1.0005 + 10;
     }
@@ -366,15 +483,16 @@ class Surface {
     for (final v in b.px) {
       mb += v / b.px.length;
     }
+    final px = b.px, bw = b.w, bh = b.h, lums = p.i, weights = p.w, count = p.n;
     for (var dy = -5; dy <= 5; dy++) {
       for (var dx = -8; dx <= 8; dx++) {
         double sum = 0, n = 0;
-        for (var i = 0; i < p.n; i += 2) {
+        for (var i = 0; i < count; i += 2) {
           final u = us[i] + dx, v = vs[i] + dy;
-          if (!(u >= 0 && v >= 0 && u < b.w && v < b.h)) continue;
-          final e = (b.px[v.toInt() * b.w + u.toInt()] - mb - p.i[i] + ma).abs();
-          sum += p.w[i] * math.min(e, 30);
-          n += p.w[i];
+          if (!(u >= 0 && v >= 0 && u < bw && v < bh)) continue;
+          final e = (px[v.toInt() * bw + u.toInt()] - mb - lums[i] + ma).abs(), weight = weights[i];
+          sum += weight * (e < 30 ? e : 30.0);
+          n += weight;
         }
         if (n < 8) continue;
         final score = sum / n + (dx * dx + dy * dy) * .01;
@@ -393,20 +511,22 @@ class Surface {
 
   /// Part des détails du mur retrouvés à leur place, les plus proches des impacts comptant le plus.
   double _check(LumaLevel b, double focal) {
-    final p = _points[1], f = focal * b.w, ox = b.w / 2 - .5, oy = b.h / 2 - .5, r = _r;
+    final p = _points[1], f = focal * b.w, ox = b.w / 2 - .5, oy = b.h / 2 - .5, r = _r, w = b.w, maxX = b.w - 1.001, maxY = b.h - 1.001;
+    final tx = _t.x, ty = _t.y, tz = _t.z, nx = _n.x, ny = _n.y, nz = _n.z, gain = _gain, bias = _bias;
+    final q = b.px, xs = p.x, ys = p.y, lums = p.i, weights = p.w, contrasts = p.g, count = p.n;
     double all = 0, seen = 0, ok = 0;
-    for (var i = 0; i < p.n; i++) {
-      final x = p.x[i], y = p.y[i], s = _n.x * x + _n.y * y + _n.z;
-      all += p.w[i];
-      final z = r[6] * x + r[7] * y + r[8] + _t.z * s;
+    for (var i = 0; i < count; i++) {
+      final x = xs[i], y = ys[i], weight = weights[i], s = nx * x + ny * y + nz;
+      all += weight;
+      final z = r[6] * x + r[7] * y + r[8] + tz * s;
       if (z < .05) continue;
-      final u = (r[0] * x + r[1] * y + r[2] + _t.x * s) / z * f + ox, v = (r[3] * x + r[4] * y + r[5] + _t.y * s) / z * f + oy;
-      if (!(u >= 0 && v >= 0 && u < b.w - 1.001 && v < b.h - 1.001)) continue;
-      seen += p.w[i];
-      final ui = u.toInt(), vi = v.toInt(), k = vi * b.w + ui, fu = u - ui, fv = v - vi, q = b.px;
-      final top = q[k] + (q[k + 1] - q[k]) * fu, low = q[k + b.w] + (q[k + b.w + 1] - q[k + b.w]) * fu;
-      final e = top + (low - top) * fv - _gain * p.i[i] - _bias;
-      if (e * e < .3 * p.g[i] + 6) ok += p.w[i];
+      final u = (r[0] * x + r[1] * y + r[2] + tx * s) / z * f + ox, v = (r[3] * x + r[4] * y + r[5] + ty * s) / z * f + oy;
+      if (!(u >= 0 && v >= 0 && u < maxX && v < maxY)) continue;
+      seen += weight;
+      final ui = u.toInt(), vi = v.toInt(), k = vi * w + ui, fu = u - ui, fv = v - vi, p0 = q[k], p1 = q[k + w];
+      final top = p0 + (q[k + 1] - p0) * fu, low = p1 + (q[k + w + 1] - p1) * fu;
+      final e = top + (low - top) * fv - gain * lums[i] - bias;
+      if (e * e < .3 * contrasts[i] + 6) ok += weight;
     }
     return seen < all * .3 ? 0 : ok / seen;
   }
@@ -477,14 +597,9 @@ class SurfaceMap {
       remove.forEach(s.marks.remove);
     }
     surfaces.removeWhere((s) => s.marks.isEmpty);
-    if (surfaces.isNotEmpty) {
-      for (final l in cur) {
-        l.gradients();
-      }
-    }
     final focal = VisualGyro.focalPerWidth * zoom;
     _round++;
-    var searching = false;
+    var searching = false, slopes = false;
     for (final s in surfaces) {
       s.predict(step);
       if (!s.inView(focal)) {
@@ -495,6 +610,13 @@ class SurfaceMap {
       if (!s.locked) {
         if (searching || s.lost > 20 && _round % 4 != 0) continue;
         searching = true;
+      }
+      // Les pentes de l'image ne servent qu'à suivre un mur visible.
+      if (!slopes) {
+        slopes = true;
+        for (final l in cur) {
+          l.gradients();
+        }
       }
       s.track(cur, zoom);
     }

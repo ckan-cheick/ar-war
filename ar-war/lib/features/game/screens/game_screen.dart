@@ -69,7 +69,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                 filter == null ? scene : ColorFiltered(colorFilter: filter, child: scene),
                 IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: ScreenEffects(engine: c.engine, sprites: c.sprites, vision: vision, repaint: c.frame), size: Size.infinite))),
                 Listener(behavior: HitTestBehavior.opaque, onPointerMove: (e) => c.drag(e.delta, box.maxHeight)),
-                GameHud(controller: c, onPause: () => c.showMenu(true)),
+                // À part : sans cela, chaque secousse de l'image redessinerait aussi tous les textes et boutons.
+                RepaintBoundary(child: GameHud(controller: c, onPause: () => c.showMenu(true))),
                 if (c.countdown.value != null) _Countdown(c),
                 if (c.menuOpen.value) _PauseMenu(c, () => c.showMenu(false)),
               ]);
@@ -88,14 +89,16 @@ class _Backdrop extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: c.camera.state,
         builder: (context, state, _) => state == CameraState.live
-            ? AnimatedBuilder(
-                animation: c.frame,
-                // La secousse du tir déplace l'image réelle et le décor virtuel ensemble : les impacts restent au mur.
-                builder: (context, child) => Transform.translate(
-                  offset: c.engine.shakeOffset * MediaQuery.sizeOf(context).height,
-                  child: Transform.scale(scale: c.viewZoom * c.engine.shakeZoom, child: child),
+            ? RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: c.frame,
+                  // La secousse du tir déplace l'image réelle et le décor virtuel ensemble : les impacts restent au mur.
+                  builder: (context, child) => Transform.translate(
+                    offset: c.engine.shakeOffset * MediaQuery.sizeOf(context).height,
+                    child: Transform.scale(scale: c.viewZoom * c.engine.shakeZoom, child: child),
+                  ),
+                  child: CameraView(camera: c.camera),
                 ),
-                child: CameraView(camera: c.camera),
               )
             : RepaintBoundary(child: CustomPaint(painter: RoomPainter(engine: c.engine, sprites: c.sprites, repaint: c.frame), size: Size.infinite)),
       );

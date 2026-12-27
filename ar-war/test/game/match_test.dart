@@ -6,8 +6,10 @@ import 'package:ar_war/features/game/engine/game_engine.dart';
 import 'package:ar_war/features/game/engine/math3d.dart';
 import 'package:ar_war/features/game/engine/weapon_spec.dart';
 import 'package:ar_war/features/game/screens/result_screen.dart';
+import 'package:ar_war/features/game/services/body_camera.dart';
 import 'package:ar_war/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -136,6 +138,23 @@ void main() {
     await _run(t, 4);
     await settle(t);
     expect(find.byType(ResultScreen), findsOneWidget);
+    await _end(t);
+  });
+
+  testWidgets('avec la caméra, l\'interface n\'est pas redessinée à chaque image', (t) async {
+    final c = await _start(t, GameMode.training, WeaponId.rifle);
+    c.camera.state.value = CameraState.live;
+    await _run(t, .5);
+    var texts = 0;
+    debugOnProfilePaint = (o) {
+      if (o is RenderParagraph) texts++;
+    };
+    for (var i = 0; i < 60; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    debugOnProfilePaint = null;
+    // Le chronomètre change une fois par seconde : quelques textes, pas des centaines.
+    expect(texts, lessThan(60));
     await _end(t);
   });
 

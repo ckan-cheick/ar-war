@@ -141,11 +141,14 @@ class VisualTracking {
 
   /// Impacts à rattacher à un mur : les nouveaux, et de temps en temps un de ceux qui n'ont rien trouvé.
   List<NewMark> _newMarks() {
-    _marks.removeWhere((e, m) {
-      final gone = !engine.effects.contains(e);
-      if (gone) _gone.add(m.id);
-      return gone;
-    });
+    if (_marks.isNotEmpty) {
+      final alive = Set.of(engine.effects);
+      _marks.removeWhere((e, m) {
+        final gone = !alive.contains(e);
+        if (gone) _gone.add(m.id);
+        return gone;
+      });
+    }
     final rig = _shownRig, out = <NewMark>[];
     if (rig == null || !walls) return out;
     var retried = false;

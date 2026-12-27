@@ -52,15 +52,18 @@ class LumaLevel {
   late final gx = Float32List(w * h), gy = Float32List(w * h);
 
   void halveInto(LumaLevel o) {
+    final from = px, to = o.px, w = this.w, ow = o.w;
     for (var j = 0; j < o.h; j++) {
-      for (var i = 0; i < o.w; i++) {
+      for (var i = 0; i < ow; i++) {
         final k = j * 2 * w + i * 2;
-        o.px[j * o.w + i] = (px[k] + px[k + 1] + px[k + w] + px[k + w + 1]) * .25;
+        to[j * ow + i] = (from[k] + from[k + 1] + from[k + w] + from[k + w + 1]) * .25;
       }
     }
   }
 
   void gradients() {
+    // Champs lus une seule fois : dans une boucle par pixel, chaque relecture compte.
+    final px = this.px, gx = this.gx, gy = this.gy, w = this.w;
     for (var j = 1; j < h - 1; j++) {
       for (var i = 1; i < w - 1; i++) {
         final k = j * w + i;
@@ -225,33 +228,36 @@ class VisualGyro {
     final cx = a.w / 2 - .5, cy = a.h / 2 - .5, w = b.w, maxX = b.w - 1.001, maxY = b.h - 1.001, inv = 1 / f;
     double h00 = 0, h01 = 0, h02 = 0, h11 = 0, h12 = 0, h22 = 0, g0 = 0, g1 = 0, g2 = 0, sum = 0, sumW = 0;
     var n = 0;
-    final bias = _bias;
+    // Boucle la plus chaude du jeu (30 fois par seconde) : tout ce qui ne change pas est sorti, sans changer un seul calcul.
+    final bias = _bias, aw = a.w, apx = a.px, agx = a.gx, agy = a.gy, bpx = b.px;
+    final r0 = r[0], r2 = r[2], r3 = r[3], r5 = r[5], r6 = r[6], r8 = r[8];
     for (var j = 1; j < a.h - 1; j += step) {
-      final y = (j - cy) * inv;
-      for (var i = 1; i < a.w - 1; i += step) {
+      final y = (j - cy) * inv, r1y = r[1] * y, r4y = r[4] * y, r7y = r[7] * y, yy = 1 + y * y, row = j * aw;
+      for (var i = 1; i < aw - 1; i += step) {
         final x = (i - cx) * inv;
-        final z = 1 / (r[6] * x + r[7] * y + r[8]);
-        final u = (r[0] * x + r[1] * y + r[2]) * z * f + cx, v = (r[3] * x + r[4] * y + r[5]) * z * f + cy;
+        final z = 1 / (r6 * x + r7y + r8);
+        final u = (r0 * x + r1y + r2) * z * f + cx, v = (r3 * x + r4y + r5) * z * f + cy;
         if (!(u >= 0 && v >= 0 && u < maxX && v < maxY)) continue;
         final ui = u.toInt(), vi = v.toInt(), k = vi * w + ui, fu = u - ui, fv = v - vi;
-        final p = b.px[k], top = p + (b.px[k + 1] - p) * fu, q = b.px[k + w], low = q + (b.px[k + w + 1] - q) * fu;
-        final at = j * a.w + i, raw = top + (low - top) * fv - a.px[at], e = raw - bias;
+        final p = bpx[k], top = p + (bpx[k + 1] - p) * fu, q = bpx[k + w], low = q + (bpx[k + w + 1] - q) * fu;
+        final at = row + i, raw = top + (low - top) * fv - apx[at], e = raw - bias;
         // Ce qui ne colle pas du tout (une personne qui passe) ne pèse presque plus rien.
         final near = 1 / (1 + e * e * .01), weight = near * near;
         sum += raw * weight;
         sumW += weight;
         n++;
-        final gx = a.gx[at] * f, gy = a.gy[at] * f;
-        final j0 = -gx * x * y - gy * (1 + y * y), j1 = gx * (1 + x * x) + gy * x * y, j2 = -gx * y + gy * x;
-        h00 += weight * j0 * j0;
-        h01 += weight * j0 * j1;
-        h02 += weight * j0 * j2;
-        h11 += weight * j1 * j1;
-        h12 += weight * j1 * j2;
-        h22 += weight * j2 * j2;
-        g0 += weight * j0 * e;
-        g1 += weight * j1 * e;
-        g2 += weight * j2 * e;
+        final gx = agx[at] * f, gy = agy[at] * f;
+        final j0 = -gx * x * y - gy * yy, j1 = gx * (1 + x * x) + gy * x * y, j2 = -gx * y + gy * x;
+        final w0 = weight * j0, w1 = weight * j1, w2 = weight * j2;
+        h00 += w0 * j0;
+        h01 += w0 * j1;
+        h02 += w0 * j2;
+        h11 += w1 * j1;
+        h12 += w1 * j2;
+        h22 += w2 * j2;
+        g0 += w0 * e;
+        g1 += w1 * e;
+        g2 += w2 * e;
       }
     }
     if (n < a.w * a.h ~/ (step * step * 4)) return null;
@@ -273,14 +279,14 @@ class VisualGyro {
     double mean(LumaLevel l) => l.px.fold<double>(0, (s, v) => s + v) / l.px.length;
     final offset = mean(b) - mean(a);
     var best = double.infinity, bx = 0, by = 0;
-    final rx = w * 3 ~/ 8, ry = h * 3 ~/ 8;
+    final rx = w * 3 ~/ 8, ry = h * 3 ~/ 8, apx = a.px, bpx = b.px;
     for (var dy = -ry; dy <= ry; dy++) {
       for (var dx = -rx; dx <= rx; dx++) {
         final x0 = math.max(0, -dx), x1 = math.min(w, w - dx), y0 = math.max(0, -dy), y1 = math.min(h, h - dy);
         var s = 0.0, n = 0;
         for (var y = y0; y < y1; y += 2) {
           for (var x = x0; x < x1; x += 2) {
-            final e = (b.px[(y + dy) * w + x + dx] - a.px[y * w + x] - offset).abs();
+            final e = (bpx[(y + dy) * w + x + dx] - apx[y * w + x] - offset).abs();
             s += e < 30 ? e : 30;
             n++;
           }
@@ -304,22 +310,24 @@ class VisualGyro {
     final cx = a.w / 2 - .5, cy = a.h / 2 - .5, w = b.w;
     var edges = 0, ok = 0, seen = 0;
     double xx = 0, yy = 0, xy = 0;
+    final bias = _bias, aw = a.w, apx = a.px, agx = a.gx, agy = a.gy, bpx = b.px, maxX = b.w - 1.001, maxY = b.h - 1.001;
+    final r0 = r[0], r2 = r[2], r3 = r[3], r5 = r[5], r6 = r[6], r8 = r[8];
     for (var j = 1; j < a.h - 1; j++) {
-      final y = (j - cy) / f;
-      for (var i = 1; i < a.w - 1; i++) {
-        final x = (i - cx) / f, z = 1 / (r[6] * x + r[7] * y + r[8]);
-        final u = (r[0] * x + r[1] * y + r[2]) * z * f + cx, v = (r[3] * x + r[4] * y + r[5]) * z * f + cy;
-        if (!(u >= 0 && v >= 0 && u < b.w - 1.001 && v < b.h - 1.001)) continue;
+      final y = (j - cy) / f, r1y = r[1] * y, r4y = r[4] * y, r7y = r[7] * y, row = j * aw;
+      for (var i = 1; i < aw - 1; i++) {
+        final x = (i - cx) / f, z = 1 / (r6 * x + r7y + r8);
+        final u = (r0 * x + r1y + r2) * z * f + cx, v = (r3 * x + r4y + r5) * z * f + cy;
+        if (!(u >= 0 && v >= 0 && u < maxX && v < maxY)) continue;
         seen++;
-        final at = j * a.w + i, gx = a.gx[at], gy = a.gy[at], g = gx * gx + gy * gy;
+        final at = row + i, gx = agx[at], gy = agy[at], g = gx * gx + gy * gy;
         if (g < 9) continue;
         edges++;
         xx += gx * gx;
         yy += gy * gy;
         xy += gx * gy;
         final ui = u.toInt(), vi = v.toInt(), k = vi * w + ui, fu = u - ui, fv = v - vi;
-        final p = b.px[k], top = p + (b.px[k + 1] - p) * fu, q = b.px[k + w], low = q + (b.px[k + w + 1] - q) * fu;
-        final e = top + (low - top) * fv - a.px[at] - _bias;
+        final p = bpx[k], top = p + (bpx[k + 1] - p) * fu, q = bpx[k + w], low = q + (bpx[k + w + 1] - q) * fu;
+        final e = top + (low - top) * fv - apx[at] - bias;
         if (e * e < .3 * g + 12) ok++;
       }
     }

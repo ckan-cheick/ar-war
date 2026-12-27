@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:ar_war/features/game/engine/body_target.dart';
@@ -388,6 +389,25 @@ class RoomPainter extends CustomPainter {
   final GameEngine engine;
   final SpriteStore sprites;
 
+  /// Grille posée sur l'écran : ses points et ses triangles ne changent pas, seule la partie du décor visée change.
+  static const _nx = 36, _ny = 18, _points = (_nx + 1) * (_ny + 1);
+  static final _index = () {
+    final idx = Uint16List(_nx * _ny * 6);
+    var n = 0;
+    for (var j = 0; j < _ny; j++) {
+      for (var i = 0; i < _nx; i++) {
+        final a = j * (_nx + 1) + i;
+        idx.setAll(n, [a, a + 1, a + _nx + 1, a + 1, a + _nx + 2, a + _nx + 1]);
+        n += 6;
+      }
+    }
+    return idx;
+  }();
+  final _pos = Float32List(_points * 2), _tex = Float32List(_points * 2);
+  Size? _size;
+  ui.Image? _room;
+  Paint? _fill;
+
   @override
   void paint(Canvas canvas, Size size) {
     final room = sprites.room;
@@ -395,9 +415,23 @@ class RoomPainter extends CustomPainter {
       canvas.drawRect(Offset.zero & size, Paint()..color = GameColors.ink);
       return;
     }
-    const nx = 36, ny = 18;
+    const nx = _nx, ny = _ny;
     final rig = engine.rig, aspect = size.width / size.height, w = room.width.toDouble(), h = room.height.toDouble();
-    final pos = <Offset>[], tex = <Offset>[], idx = <int>[];
+    if (_size != size) {
+      _size = size;
+      for (var k = 0; k < _points; k++) {
+        _pos[k * 2] = size.width * (k % (nx + 1)) / nx;
+        _pos[k * 2 + 1] = size.height * (k ~/ (nx + 1)) / ny;
+      }
+    }
+    if (_fill == null || !identical(room, _room)) {
+      _room = room;
+      _fill = Paint()
+        ..filterQuality = FilterQuality.medium
+        ..shader = ImageShader(room, TileMode.repeated, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
+    }
+    var n = 0;
+    double? rowStart;
     for (var j = 0; j <= ny; j++) {
       double? previous;
       for (var i = 0; i <= nx; i++) {
@@ -405,24 +439,17 @@ class RoomPainter extends CustomPainter {
         final d = rig.ray(s);
         var u = math.atan2(d.x, d.y) / (2 * math.pi) + .5;
         // Pas de saut à la jointure de l'image : on déroule l'angle le long de la ligne.
-        previous ??= tex.isEmpty ? u : tex[tex.length - nx - 1].dx / w;
+        previous ??= rowStart ?? u;
         u += (previous - u).roundToDouble();
         previous = u;
-        pos.add(Offset(size.width * i / nx, size.height * j / ny));
-        tex.add(Offset(u * w, (.5 - math.asin(d.z.clamp(-1.0, 1.0)) / math.pi) * h));
-        if (i < nx && j < ny) {
-          final a = j * (nx + 1) + i;
-          idx.addAll([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]);
-        }
+        if (i == 0) rowStart = u;
+        _tex[n++] = u * w;
+        _tex[n++] = (.5 - math.asin(d.z.clamp(-1.0, 1.0)) / math.pi) * h;
       }
     }
-    canvas.drawVertices(
-      ui.Vertices(ui.VertexMode.triangles, pos, textureCoordinates: tex, indices: idx),
-      BlendMode.srcOver,
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..shader = ImageShader(room, TileMode.repeated, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium),
-    );
+    final v = ui.Vertices.raw(ui.VertexMode.triangles, _pos, textureCoordinates: _tex, indices: _index);
+    canvas.drawVertices(v, BlendMode.srcOver, _fill!);
+    v.dispose();
   }
 
   @override
