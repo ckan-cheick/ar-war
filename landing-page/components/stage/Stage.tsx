@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Arsenal3D } from "./Arsenal3D";
+import { Footer3D } from "./Footer3D";
 import { Hero3D } from "./Hero3D";
 import { preloadRest } from "./models";
 import { Phone3D } from "./Phone3D";
@@ -17,9 +18,11 @@ function Studio() {
   const rim = useRef<THREE.DirectionalLight>(null);
   useFrame(({ scene }) => {
     const night = smooth(0.3, 1, scroll.seriesIn) * (1 - smooth(0, 0.3, scroll.finalIn));
-    scene.environmentIntensity = mix(1, 1.45, night);
-    key.current!.intensity = mix(2.2, 1.7, night);
-    rim.current!.intensity = mix(0.8, 5, night);
+    // Au pied de page, la pièce s'éteint : il ne reste que le projecteur du drone.
+    const dark = smooth(0.2, 0.6, scroll.footer);
+    scene.environmentIntensity = mix(mix(1, 1.45, night), 0.16, dark);
+    key.current!.intensity = mix(mix(2.2, 1.7, night), 0.12, dark);
+    rim.current!.intensity = mix(mix(0.8, 5, night), 1.1, dark);
   });
   return (
     <>
@@ -76,6 +79,7 @@ export default function Stage() {
     const move = (e: PointerEvent) => {
       pointer.x = (e.clientX / innerWidth) * 2 - 1;
       pointer.y = (e.clientY / innerHeight) * 2 - 1;
+      pointer.moved = e.pointerType === "mouse";
     };
     // Rien à dessiner quand une section opaque couvre toute la scène, ou que l'onglet est caché.
     const check = () => setActive(!document.hidden && !(scroll.visionIn >= 1 && scroll.finalIn <= 0));
@@ -90,7 +94,7 @@ export default function Stage() {
   }, []);
 
   return (
-    <Canvas aria-hidden="true" tabIndex={-1} style={{ pointerEvents: "none" }} dpr={[0.75, QUALITY[quality]]} camera={{ fov: 26, position: [0, 0, 12] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} frameloop={active ? "always" : "never"}>
+    <Canvas shadows="percentage" aria-hidden="true" tabIndex={-1} style={{ pointerEvents: "none" }} dpr={[0.75, QUALITY[quality]]} camera={{ fov: 26, position: [0, 0, 12] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} frameloop={active ? "always" : "never"}>
       <PerformanceMonitor bounds={() => [42, 57]} flipflops={3} onDecline={() => setQuality((q) => Math.max(0, q - 1))} onIncline={() => setQuality((q) => Math.min(QUALITY.length - 1, q + 1))} />
       <Studio />
       <Suspense fallback={null}>
@@ -101,6 +105,7 @@ export default function Stage() {
           <Phone3D />
           <Arsenal3D />
           <Series3D />
+          <Footer3D />
           <Warmup />
         </Suspense>
       )}

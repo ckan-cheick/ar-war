@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import Lenis from "lenis";
-import { scroll, type ScrollKey } from "./stage/state";
+import { page, scroll, type ScrollKey } from "./stage/state";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
@@ -32,15 +32,21 @@ export function Director() {
       }
       track("visionIn", "#vision", "top bottom", "top top");
       track("finalIn", "#fin", "top bottom", "bottom bottom");
-
-      // La page passe à la nuit pour les séries et les visions.
       ScrollTrigger.create({
-        trigger: "#series",
-        start: "top 55%",
-        endTrigger: "#vision",
-        end: "bottom 45%",
-        onToggle: (s) => void (root.dataset.tone = s.isActive ? "night" : "day"),
+        trigger: "#pied",
+        start: "top bottom",
+        end: "bottom bottom",
+        onUpdate: (s) => void (scroll.footer = s.progress),
+        onRefresh: (s) => {
+          scroll.footer = s.progress;
+          page.footer = (document.querySelector<HTMLElement>("#pied")?.offsetHeight ?? innerHeight) / innerHeight;
+        },
       });
+
+      // La page passe à la nuit pour les séries et les visions, puis pour le pied de page.
+      const night = (s: ScrollTrigger) => void (root.dataset.tone = s.isActive ? "night" : "day");
+      ScrollTrigger.create({ trigger: "#series", start: "top 55%", endTrigger: "#vision", end: "bottom 45%", onToggle: night });
+      ScrollTrigger.create({ trigger: "#pied", start: "top 62%", end: "max", onEnter: () => void (root.dataset.tone = "night"), onLeaveBack: () => void (root.dataset.tone = "day") });
 
       // Titres : chaque ligne sort de son masque, mot après mot.
       const splits: SplitText[] = [];
@@ -73,10 +79,17 @@ export function Director() {
         gsap.fromTo(el, { autoAlpha: 0, y: 26 }, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", delay: now ? Number(el.dataset.delay ?? 0.45) : 0, scrollTrigger: now ? undefined : { trigger: el, start: "top 88%", once: true } });
       });
 
-      // Héros : les deux lignes s'écartent en sortant.
-      gsap.utils.toArray<HTMLElement>("[data-drift]").forEach((el) => {
-        gsap.to(el, { xPercent: Number(el.dataset.drift), ease: "none", scrollTrigger: { trigger: "#accueil", start: "top top", end: "bottom top", scrub: true } });
-      });
+      // Héros : le salon s'éloigne moins vite que le texte, et bouge un peu avec la souris.
+      gsap.fromTo("[data-room]", { scale: 1.12 }, { scale: 1.04, duration: 1.8, ease: "power3.out" });
+      gsap.to("[data-room-scroll]", { yPercent: 14, ease: "none", scrollTrigger: { trigger: "#accueil", start: "top top", end: "bottom top", scrub: true } });
+      const roomX = gsap.quickTo("[data-room]", "xPercent", { duration: 0.9, ease: "power3.out" });
+      const roomY = gsap.quickTo("[data-room]", "yPercent", { duration: 0.9, ease: "power3.out" });
+      const look = (e: PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        roomX((0.5 - e.clientX / innerWidth) * 2.4);
+        roomY((0.5 - e.clientY / innerHeight) * 1.8);
+      };
+      addEventListener("pointermove", look, { passive: true });
 
       // « Ton téléphone est l'arme » s'allume mot par mot.
       const words = gsap.utils.toArray<HTMLElement>("#arme [data-word]");
@@ -92,6 +105,7 @@ export function Director() {
       void document.fonts.ready.then(refresh);
 
       return () => {
+        removeEventListener("pointermove", look);
         gsap.ticker.remove(tick);
         lenis.destroy();
         splits.forEach((s) => s.revert());

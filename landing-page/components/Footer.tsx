@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { legalLinks, site } from "@/lib/site";
+import { Letters } from "./Letters";
 
-export function Footer() {
+/** `stage` : sur l'accueil, le bas de la page laisse voir la scène 3D. */
+export function Footer({ stage = false }: { stage?: boolean }) {
   return (
-    <footer className="front shell bg-bg pb-10 pt-16">
-      <div className="grid gap-12 border-t border-rule pt-10 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div>
-          <p className="display text-[2rem] leading-none">AR War</p>
-          <p className="mt-4 max-w-[34ch] text-soft">Un jeu de tir en réalité augmentée. Joue seulement avec des personnes d&apos;accord, dans un endroit dégagé.</p>
+    <footer id="pied" className={stage ? "front pt-20" : "front bg-bg pt-16"}>
+      <div className="shell pb-10">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-rule pt-10 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="col-span-2 lg:col-span-1">
+          {!stage && <p className="display mb-4 text-[2rem] leading-none">AR War</p>}
+          <p className="max-w-[34ch] text-soft">Un jeu de tir en réalité augmentée. Joue seulement avec des personnes d&apos;accord, dans un endroit dégagé.</p>
         </div>
         <nav aria-label="Le jeu">
           <h2 className="font-bold">Le jeu</h2>
@@ -29,6 +32,8 @@ export function Footer() {
         ))}
       </div>
       <p className="mt-14 text-small text-soft">© {site.year} {site.publisher || "AR War"}. Google Play et Android sont des marques de Google LLC.</p>
+      </div>
+      {stage && <Letters />}
     </footer>
   );
 }

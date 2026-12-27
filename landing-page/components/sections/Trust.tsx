@@ -3,7 +3,7 @@ import { questions } from "@/lib/game";
 
 export function Trust() {
   return (
-    <div className="front bg-bg">
+    <div className="front tone-day bg-bg text-fg">
       <section className="shell grid gap-x-16 gap-y-20 py-28 md:grid-cols-2 md:py-44">
         <div>
           <h2 data-split className="display text-title">Ta caméra reste chez toi</h2>

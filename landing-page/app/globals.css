@@ -13,15 +13,19 @@
   --fire: #ff5a1f;
   --fire-lift: #ff7340;
 
+  --size-hero: clamp(2.6rem, min(8.6vw, 18.5svh), 13rem);
+  --size-title: clamp(2.1rem, max(min(10vw, 2.6rem), 5.6vw), 5.5rem);
+  --size-lead: clamp(1.25rem, 1.55vw, 1.6rem);
+  --size-body: 1.125rem;
+  --edge: clamp(20px, 4.4vw, 72px);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root,
+.tone-day {
   --bg: var(--paper);
   --lift: var(--paper-lift);
   --fg: var(--ink);
   --fg-soft: var(--ink-soft);
-  --rule: color-mix(in oklab, var(--fg) 14%, transparent);
-  --ghost: color-mix(in oklab, var(--fg) 9%, transparent);
-
-  --edge: clamp(20px, 4.4vw, 72px);
-  --out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 :root[data-tone="night"],
 .tone-night {
@@ -29,6 +33,13 @@
   --lift: var(--night-lift);
   --fg: var(--snow);
   --fg-soft: var(--snow-soft);
+}
+
+:root,
+.tone-day,
+.tone-night {
+  --rule: color-mix(in oklab, var(--fg) 14%, transparent);
+  --ghost: color-mix(in oklab, var(--fg) 9%, transparent);
 }
 
 /* Écran large : même seuil que `tall` dans la scène 3D. */
@@ -45,18 +56,18 @@
   --color-ink: var(--ink);
   --font-sans: var(--font-roboto-condensed), "Arial Narrow", sans-serif;
   --text-giant: clamp(2.6rem, min(15.2vw, 32svh), 24rem);
+  --text-hero: var(--size-hero);
   --text-huge: clamp(2.4rem, max(min(12.6vw, 3.6rem), 10vw), 11rem);
-  --text-title: clamp(2.1rem, max(min(10vw, 2.6rem), 5.6vw), 5.5rem);
-  --text-lead: clamp(1.25rem, 1.55vw, 1.6rem);
-  --text-body: 1.125rem;
+  --text-title: var(--size-title);
+  --text-lead: var(--size-lead);
+  --text-body: var(--size-body);
   --text-small: 0.95rem;
 }
 
 @layer base {
   html {
-    background: var(--bg);
+    background: var(--paper);
     color: var(--fg);
-    transition: background-color 0.7s var(--out), color 0.7s var(--out);
     -webkit-tap-highlight-color: transparent;
   }
   body {
@@ -114,6 +125,22 @@
 }
 @utility figures {
   font-variant-numeric: tabular-nums;
+}
+
+/* La nuit tombe par un calque fixe : seule son opacité change, la page n'est pas repeinte à chaque image. */
+.nightfall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  height: 100lvh;
+  background: var(--night);
+  opacity: 0;
+  transition: opacity 0.55s var(--out);
+  will-change: opacity;
+  pointer-events: none;
+}
+:root[data-tone="night"] .nightfall {
+  opacity: 1;
 }
 
 .stage {
@@ -182,25 +209,88 @@
   }
 }
 
+/* Haut de page : la pièce, le titre, et l'arme en main dessinée par la scène 3D. */
+.range {
+  position: relative;
+  height: 100svh;
+  min-height: 460px;
+  overflow: clip;
+  user-select: none;
+  /* Le curseur est le viseur du jeu. */
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' fill='none'%3E%3Cg stroke='%23fff' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M22 4v9M22 31v9M4 22h9M31 22h9'/%3E%3C/g%3E%3Cg stroke='%230d1114' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M22 4v9M22 31v9M4 22h9M31 22h9'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='2.4' fill='%23ff5a1f'/%3E%3C/svg%3E") 22 22, crosshair;
+}
+.room {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  /* La pièce se fond dans la page, en haut sous le menu et en bas vers la suite. */
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 99%);
+}
+.range-hud {
+  position: absolute;
+  inset-inline: var(--edge);
+  bottom: clamp(18px, 4svh, 40px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  /* Un clic à cet endroit doit atteindre la pièce, pas ce calque. */
+  pointer-events: none;
+}
+.range-hud p {
+  max-width: 6.5rem;
+}
+.range-hud .fire-button {
+  pointer-events: auto;
+}
 .fire-button {
-  width: clamp(92px, 9vw, 132px);
+  width: 92px;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 3px solid var(--fg);
+  background: color-mix(in oklab, var(--paper-lift) 70%, transparent);
   font-weight: 700;
   font-style: italic;
-  font-size: clamp(1.3rem, 1.9vw, 1.75rem);
+  font-size: 1.35rem;
   user-select: none;
   touch-action: none;
   transition: background-color 0.15s, color 0.15s, transform 0.15s var(--out);
-}
-.fire-button:hover {
-  background: color-mix(in oklab, var(--fg) 8%, transparent);
 }
 .fire-button[data-hot="true"] {
   background: var(--fg);
   color: var(--bg);
   transform: scale(0.95);
+}
+.for-mouse {
+  display: none;
+}
+/* À la souris on tire en cliquant : le bouton ne sert plus qu'au clavier. */
+@media (hover: hover) and (pointer: fine) {
+  .for-mouse {
+    display: inline;
+  }
+  .for-touch {
+    display: none;
+  }
+  .range-hud p {
+    max-width: none;
+  }
+  .range-hud .fire-button:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Pied de page : les liens, puis un espace où la scène 3D pose les lettres. */
+.letters {
+  height: clamp(300px, 66svh, 760px);
+  cursor: pointer;
+  user-select: none;
+}
+@media (max-aspect-ratio: 9/10) {
+  .letters {
+    height: clamp(260px, 42svh, 460px);
+  }
 }
 
 .button {
@@ -253,11 +343,29 @@ details[open]::details-content {
 }
 
 /* Téléphone tenu à l'horizontale : tout doit tenir dans la hauteur d'une section épinglée. */
+@media (max-aspect-ratio: 9/10) {
+  :root {
+    --size-hero: clamp(2.6rem, 15.2vw, 9rem);
+  }
+}
 @media (max-height: 560px) and (min-aspect-ratio: 9/10) {
   :root {
-    --text-title: 1.6rem;
-    --text-lead: 1.05rem;
-    --text-body: 1rem;
+    --size-hero: min(8vw, 17svh);
+    --size-title: 1.6rem;
+    --size-lead: 1.05rem;
+    --size-body: 1rem;
+  }
+  .range {
+    min-height: 350px;
+  }
+  .range h1 + p {
+    max-width: 17.5rem;
+  }
+  .range-hud p {
+    display: none;
+  }
+  .range-hud {
+    justify-content: flex-end;
   }
   .pin > .pinned {
     padding-block: 1rem;
@@ -278,7 +386,7 @@ details[open]::details-content {
 
 /* Mouvement réduit : aucune scène épinglée, tout se lit à la suite avec les images du jeu. */
 @media (prefers-reduced-motion: reduce) {
-  html {
+  .nightfall {
     transition: none;
   }
   .stage,
@@ -325,12 +433,12 @@ details[open]::details-content {
   span.static-shot {
     display: inline;
   }
-  #accueil,
   #fin {
     min-height: 0;
   }
-  #accueil .front {
-    padding-top: 0;
+  .letters {
+    height: auto;
+    cursor: auto;
   }
 }
 

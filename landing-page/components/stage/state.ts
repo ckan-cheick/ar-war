@@ -19,14 +19,24 @@ export const scroll = {
   seriesIn: 0,
   visionIn: 0,
   finalIn: 0,
+  /** 0 → 1 pendant que le pied de page entre par le bas. */
+  footer: 0,
 };
+
+/** Hauteur du pied de page, en hauteurs d'écran : la 3D défile avec lui. */
+export const page = { footer: 1 };
 
 export type ScrollKey = keyof typeof scroll;
 
-/** Tir du héros : le bouton FEU écrit, la scène lit. */
-export const gun = { trigger: false, ready: false };
+/**
+ * Tir du héros : la page écrit, la scène lit. `manual` : la souris vise. Sinon (doigt, clavier) l'arme suit le drone le plus proche.
+ */
+export const gun = { trigger: false, ready: false, manual: false };
 
-export const pointer = { x: 0, y: 0 };
+export const pointer = { x: 0, y: 0, moved: false };
+
+/** Lettre du pied de page à faire sauter : position du clic, de -1 à 1, ou null. */
+export const letters: { kick: number | null } = { kick: null };
 
 export const smooth = (a: number, b: number, t: number) => {
   const x = Math.min(1, Math.max(0, (t - a) / (b - a)));

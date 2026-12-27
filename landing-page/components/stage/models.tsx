@@ -73,3 +73,11 @@ export function roundedRect(w: number, h: number, r: number) {
   s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
   return s;
 }
+
+/** Fait tourner les quatre hélices d'un drone, deux dans chaque sens. */
+export function spinRotors(model: Model, angle: number) {
+  for (let k = 0; k < 4; k++) {
+    const r = model.parts[`rotor${k}`];
+    if (r) r.rotation.y += k % 2 ? angle : -angle;
+  }
+}

@@ -15,5 +15,10 @@ function subscribe(cb: () => void) {
 /** Charge la 3D après le texte, et seulement si le visiteur accepte le mouvement. */
 export function StageLoader() {
   const motion = useSyncExternalStore(subscribe, () => matchMedia(query).matches, () => false);
-  return <div className="stage">{motion && <Stage />}</div>;
+  return (
+    <>
+      <div className="nightfall" aria-hidden="true" />
+      <div className="stage">{motion && <Stage />}</div>
+    </>
+  );
 }

@@ -34,7 +34,7 @@ export default function Page() {
         <Trust />
         <Final />
       </main>
-      <Footer />
+      <Footer stage />
       <Director />
     </>
   );

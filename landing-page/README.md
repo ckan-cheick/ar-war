@@ -34,6 +34,8 @@ Formulaire « Sécurité des données », d'après le code du jeu 1.8.1 et la pa
 - `components/stage/` : la scène 3D (une seule, fixe derrière la page). `state.ts` fait le lien avec le défilement.
 - `components/Director.tsx` : GSAP, défilement doux, entrées des textes, passage à la nuit.
 - `components/sections/` : les sections de la page d'accueil.
-- `public/models/` : modèles du jeu, exportés par `tool/assets_src/web_models.py` du dépôt du jeu.
+- `components/stage/Hero3D.tsx` : le haut de page (arme en main, drones, tir). `Footer3D.tsx` : les lettres de nuit du pied de page.
+- `public/salon-large.webp` et `salon-haut.webp` : le salon, rendu par `ar-war/tool/assets_src/web_room.py`. `public/models/lettres.glb` vient de `web_letters.py`.
+- `public/models/` : modèles du jeu, exportés par `ar-war/tool/assets_src/web_models.py`.
 
 Si le visiteur demande moins d'animations dans son système, la 3D est remplacée par des images et la page se lit à la suite.
