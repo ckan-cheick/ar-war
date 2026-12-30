@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { legalLinks, site } from "@/lib/site";
 import { Letters } from "./Letters";
+import { SourceLink } from "./SourceLink";
 
 /** `stage` : sur l'accueil, le bas de la page laisse voir la scène 3D. */
 export function Footer({ stage = false }: { stage?: boolean }) {
@@ -11,6 +12,7 @@ export function Footer({ stage = false }: { stage?: boolean }) {
         <div className="col-span-2 lg:col-span-1">
           {!stage && <p className="display mb-4 text-[2rem] leading-none">AR War</p>}
           <p className="max-w-[34ch] text-soft">Un jeu de tir en réalité augmentée. Joue seulement avec des personnes d&apos;accord, dans un endroit dégagé.</p>
+          <p className="mt-4"><SourceLink /></p>
         </div>
         <nav aria-label="Le jeu">
           <h2 className="font-bold">Le jeu</h2>

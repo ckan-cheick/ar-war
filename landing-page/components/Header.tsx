@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SourceLink } from "./SourceLink";
 import { StoreAction } from "./StoreAction";
 
 const links = [
@@ -21,7 +22,10 @@ export function Header() {
           </Link>
         ))}
       </nav>
-      <StoreAction compact />
+      <div className="flex items-center gap-3 md:gap-5">
+        <SourceLink compact />
+        <StoreAction compact />
+      </div>
     </header>
   );
 }
