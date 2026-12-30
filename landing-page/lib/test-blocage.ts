@@ -1,2 +1,2 @@
-// Erreur volontaire pour tester le blocage des fusions.
-export const essai: number = "pas un nombre";
+// Erreur corrigée pour tester le déblocage des fusions.
+export const essai: number = 1;
