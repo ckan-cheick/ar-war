@@ -44,22 +44,6 @@ flutter build apk --release --target-platform android-arm,android-arm64
 `test/game/` lance de vraies parties dans l'interface et écrit des captures dans `build/shots/`.
 L'APK est signé avec la clé de debug : installable directement, mais il faut une vraie clé pour le Play Store.
 
----
-
-# Base : Flutter Starter Kit
-
-Point de départ propre pour une app Flutter : **GetX**, **structure par fonctionnalités**, **3 thèmes** (clair, sombre, black), composants d'interface prêts à l'emploi et écrans modèles (splash, onboarding, connexion, inscription, accueil, réglages).
-
-Ce kit est la structure de référence des skills `mobile-designer` et `mobile-designer-v2` : tout nouveau projet part de lui.
-
-## Démarrer un nouveau projet
-
-1. Copier le dossier, renommer le package (`name:` dans `pubspec.yaml`) et remplacer `flutter_starter_kit` dans les imports (`package:flutter_starter_kit/...`).
-2. Ouvrir `lib/utils/theme/brand.dart` et remplacer les valeurs marquées `TODO(marque)` : couleur de marque, variante de formes, personnalité du mouvement, police.
-3. Mettre à jour `AppTexts.appName` et les textes dans `lib/utils/constants/text_strings.dart`.
-4. `flutter pub get`, puis `flutter analyze` et `flutter test`.
-5. Garder les écrans modèles qui servent, supprimer les autres (et leur entrée dans `routes/app_pages.dart`).
-
 ## Structure de `lib/`
 
 ```
@@ -116,11 +100,11 @@ test/                         Même arborescence que lib/
 
 - **Fichiers** : `snake_case.dart`, suffixe selon le rôle (`_controller`, `_screen`, `_repository`, `_model`).
 - **Classes** : `PascalCase`. Préfixe `App` pour ce qui est global (`AppTexts`, `AppLoaders`, `AppHttpClient`).
-- **Imports** : toujours `package:flutter_starter_kit/...`, jamais de chemin relatif.
+- **Imports** : toujours `package:ar_war/...`, jamais de chemin relatif.
 - **Un écran ne contient pas de logique métier** : elle va dans le contrôleur ; l'accès aux données dans le repository.
 - **Réactif** : `.obs` dans le contrôleur, `Obx(() => …)` au plus près du widget qui change.
 
-## Règles d'interface (appliquées par les skills)
+## Règles d'interface
 
 - Icônes : **Iconsax uniquement** (`IconsaxPlusLinear.xxx`, `IconsaxPlusBold.xxx` pour l'état sélectionné). Retour = `AppBackButton` (`arrow_left_1`).
 - **Aucune ombre** : pas de `BoxShadow`, pas d'`elevation` > 0. On sépare par la surface (`AppSurface`), une bordure de 1 px ou l'espace.
@@ -149,4 +133,4 @@ test/                         Même arborescence que lib/
 
 ## Licence
 
-MIT, voir `LICENSE.md`.
+MIT, voir [`LICENSE`](../LICENSE). La structure vient de [Flutter Starter Kit](https://github.com/Ifiboys/flutter_starter_kit), d'Ephraim Dokson Oladokun, aussi sous MIT.

@@ -11,7 +11,7 @@ export default function Page() {
       <h2>Le jeu</h2>
       <p>{site.name} est un jeu de tir en réalité augmentée pour Android, édité par <Value of={site.publisher} label="nom de l'éditeur" />. Les armes, les tirs et les dégâts sont virtuels.</p>
       <h2>Ta licence</h2>
-      <p>Tu peux installer le jeu et y jouer à titre personnel. Tu ne peux pas le revendre, le copier pour le distribuer, ni en retirer les mentions d&apos;auteur, sauf si la loi t&apos;y autorise.</p>
+      <p>Le jeu est un logiciel libre : son <a href={site.sourceUrl} rel="noreferrer">code source</a> est publié sous licence MIT. Tu peux l&apos;utiliser, le modifier et le redistribuer, à condition de garder les mentions d&apos;auteur et le texte de la licence.</p>
       <h2>Ce que tu t&apos;engages à respecter</h2>
       <ul>
         <li>suivre les <Link href="/securite">règles de sécurité</Link> ;</li>

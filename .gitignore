@@ -1,6 +1,9 @@
 # Réglages locaux de Claude
 .claude/
 
+# Consignes personnelles pour les assistants de code
+AGENTS.local.md
+
 # Fichiers lourds ou de travail, gardés hors de GitHub
 ar-war/livraison/*.apk
 ar-war/Claude outputs/

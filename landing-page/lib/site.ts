@@ -7,7 +7,9 @@ export const site = {
   version: "1.8.1",
   packageId: "com.cheickne.arwar",
   /** Adresse publique du site, sans barre finale. */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://arwar.vercel.app",
+  /** Code source public. */
+  sourceUrl: "https://github.com/ckan-cheick/ar-war",
   /** Lien de la fiche Google Play. Vide : le site annonce « Bientôt sur Google Play ». */
   playStoreUrl: "",
   /** Nom de la personne ou de la société qui publie le jeu. */

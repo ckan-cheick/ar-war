@@ -16,7 +16,7 @@ export default function Page() {
         <dd><Value of={site.host} label="nom et adresse de l'hébergeur" /></dd>
       </dl>
       <h2>Propriété</h2>
-      <p>Le nom {site.name}, les modèles 3D, les sons et les textes appartiennent à l&apos;éditeur ou sont utilisés avec une licence. Les noms d&apos;armes sont inventés et ne désignent aucun fabricant réel.</p>
+      <p>Le code, les modèles 3D, les sons et les textes de {site.name} sont publiés sous licence MIT, avec leur <a href={site.sourceUrl} rel="noreferrer">code source</a>. Les éléments d&apos;autres auteurs gardent leur propre licence. Les noms d&apos;armes sont inventés et ne désignent aucun fabricant réel.</p>
       <h2>Police de caractères</h2>
       <p>Roboto Condensed, de Christian Robertson, sous licence libre.</p>
       <h2>Marques</h2>

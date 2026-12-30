@@ -9,9 +9,9 @@ pnpm build      version de production
 pnpm start
 ```
 
-## À compléter avant la mise en ligne
+## À compléter
 
-Tout est dans `lib/site.ts` : `publisher`, `contactEmail`, `country`, `host`, `playStoreUrl`. Tant qu'une valeur est vide, les pages légales montrent un repère orange « à compléter ». L'adresse du site se règle avec la variable `NEXT_PUBLIC_SITE_URL`.
+Tout est dans `lib/site.ts` : `publisher`, `contactEmail`, `country`, `host`, `playStoreUrl`. Tant qu'une valeur est vide, les pages légales montrent un repère orange « à compléter ». Le site est en ligne sur <https://arwar.vercel.app> ; pour une autre adresse, règle la variable `NEXT_PUBLIC_SITE_URL`.
 
 ## Pour la fiche Google Play
 
