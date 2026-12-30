@@ -1,5 +1,7 @@
 # AR War
 
+[![CI](https://github.com/ckan-cheick/ar-war/actions/workflows/ci.yml/badge.svg)](https://github.com/ckan-cheick/ar-war/actions/workflows/ci.yml)
+
 Jeu de tir en réalité augmentée pour Android. La caméra est le décor : ton téléphone devient l'arme, tu bouges pour de vrai et tu vises des drones virtuels ou tes amis.
 
 **[Voir le site](https://arwar.vercel.app/)**

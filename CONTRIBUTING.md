@@ -19,6 +19,8 @@ Ouvre une [issue](https://github.com/ckan-cheick/ar-war/issues). Pour un bug, in
 4. Lance les vérifications ci-dessous.
 5. Ouvre une pull request qui explique le but du changement et sur quel téléphone tu l'as essayé.
 
+À chaque pull request, GitHub relance tout seul ces vérifications sur le jeu et sur le site, et compile l'APK. Tu peux le télécharger pendant 7 jours depuis la page de la vérification (`ar-war-apk`) ; désinstalle d'abord le jeu du téléphone, car la clé de signature change à chaque fois. Pour ta première contribution, il peut attendre l'accord du mainteneur avant de les lancer.
+
 La structure du code et les conventions sont dans [`ar-war/README.md`](ar-war/README.md) pour le jeu et dans [`landing-page/README.md`](landing-page/README.md) pour le site.
 
 ## Vérifier le jeu

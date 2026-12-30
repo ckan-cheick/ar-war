@@ -7,8 +7,10 @@ import 'package:ar_war/utils/local_storage/storage_utility.dart';
 /// Accès aux données d'authentification. Les contrôleurs parlent à ce repository, jamais à `AppHttpClient` directement.
 ///
 /// Version de démonstration : la session est simulée en local. Pour brancher une vraie API :
-///   final json = await AppHttpClient.post('auth/login', {'email': email, 'password': password});
-///   final user = UserModel.fromJson(json['user'] as Map<String, dynamic>);
+/// ```dart
+/// final json = await AppHttpClient.post('auth/login', {'email': email, 'password': password});
+/// final user = UserModel.fromJson(json['user'] as Map<String, dynamic>);
+/// ```
 class AuthRepository {
   final AppLocalStorage _storage = AppLocalStorage();
 
