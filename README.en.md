@@ -74,7 +74,7 @@ pnpm dev
 
 ## Project Status
 
-Currently at version **1.8.1**, tested primarily on Samsung Galaxy A16. Not yet listed on Google Play. Android is the only supported target (iOS, web, and desktop directories come from the Flutter project template and are not maintained).
+Currently at version **1.8.1**, tested primarily on Samsung Galaxy A16. Not yet listed on Google Play. **Android (7.0+)** is the only supported and tested platform — the game has never been tested on iOS (the maintainer develops on Windows). The `ios/`, `web/`, and desktop directories come from the default Flutter template and are not maintained; community contributions to port the game to iOS are welcome (see [issue #16](https://github.com/ckan-cheick/ar-war/issues/16)).
 
 ## Safety & Privacy
 

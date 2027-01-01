@@ -25,6 +25,10 @@ Ouvre une [issue](https://github.com/ckan-cheick/ar-war/issues/new/choose) en ut
 
 La structure du code et les conventions sont dans [`ar-war/README.md`](ar-war/README.md) pour le jeu et dans [`landing-page/README.md`](landing-page/README.md) pour le site.
 
+## Plateformes prises en charge
+
+Seul **Android (7.0+)** est actuellement testé et pris en charge. Le projet n'a jamais été testé sur iOS (aucun environnement macOS/iPhone côté mainteneur) : si tu disposes d'un Mac et d'un iPhone et souhaites aider à porter le jeu sur iOS, consulte l'[issue #16](https://github.com/ckan-cheick/ar-war/issues/16).
+
 ## Vérifier le jeu
 
 Le projet et la CI utilisent **Flutter 3.47.0** (Dart SDK `^3.8.1`).

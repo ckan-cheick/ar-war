@@ -2,6 +2,8 @@
 
 Jeu de tir en réalité augmentée pour Android (Flutter). La caméra est le décor : on tient l'arme en main, on bouge pour de vrai, on vise des drones virtuels ou de vraies personnes.
 
+> **Plateforme** : seul **Android (7.0+)** est actuellement pris en charge et testé. Le dossier `ios/` n'a jamais été adapté ni testé sur iPhone : le portage iOS est ouvert aux contributions dans l'[issue #16](https://github.com/ckan-cheick/ar-war/issues/16).
+
 ## Modes
 
 | Mode | Téléphones | Principe |

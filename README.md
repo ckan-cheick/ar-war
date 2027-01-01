@@ -59,7 +59,7 @@ pnpm dev
 
 ## État du projet
 
-Version **1.8.1**, testée principalement sur Samsung Galaxy A16. Le jeu n'est pas encore publié sur Google Play. Seul Android est pris en charge : les dossiers iOS, web et desktop issus du modèle de départ n'ont pas été adaptés.
+Version **1.8.1**, testée principalement sur Samsung Galaxy A16. Le jeu n'est pas encore publié sur Google Play. Seul **Android (7.0+)** est pris en charge et testé : le jeu n'a jamais été testé sur iOS (le mainteneur travaille sous Windows). Les dossiers `ios/`, `web/` et desktop viennent du modèle Flutter par défaut et ne sont pas maintenus — les contributions pour porter le jeu sur iOS sont bienvenues (voir l'[issue #16](https://github.com/ckan-cheick/ar-war/issues/16)).
 
 ## Jouer sans danger et vie privée
 
