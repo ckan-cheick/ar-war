@@ -12,8 +12,8 @@ export const site = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://arwar.vercel.app",
   /** Code source public. */
   sourceUrl: "https://github.com/ckan-cheick/ar-war",
-  /** Dernière release GitHub avec APK téléchargeable. */
-  releaseUrl: "https://github.com/ckan-cheick/ar-war/releases/latest",
+  /** Téléchargement direct de l'APK Android (hébergé sur GitHub Releases). */
+  apkUrl: "https://github.com/ckan-cheick/ar-war/releases/download/v1.8.1/AR-WAR-1.8.1.apk",
   /** Lien de la fiche Google Play. Vide : le site propose l'APK GitHub et annonce Google Play. */
   playStoreUrl: "",
   /** Nom de la personne ou de la société qui publie le jeu. */

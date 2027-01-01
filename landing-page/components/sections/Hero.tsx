@@ -19,10 +19,7 @@ export function Hero() {
   return (
     <Range>
       <Room />
-      <div className="front shell pointer-events-none pt-[clamp(5.2rem,14svh,9rem)]">
-        <p className="mb-3 text-small font-bold uppercase tracking-[0.14em] text-soft">
-          AR War · Jeu de tir en réalité augmentée · Android
-        </p>
+      <div className="front shell pointer-events-none pt-[clamp(5.5rem,15svh,9.5rem)]">
         <h1 className="display text-hero">
           <span data-split="now" className="block">Vise</span>
           <span data-split="now" className="block whitespace-nowrap">pour de vrai</span>
@@ -35,7 +32,7 @@ export function Hero() {
           {site.playStoreUrl ? (
             <span className="pointer-events-auto"><StoreAction compact /></span>
           ) : (
-            <a href={site.releaseUrl} className="link pointer-events-auto py-2 font-bold">
+            <a href={site.apkUrl} download={`AR-WAR-${site.version}.apk`} className="link pointer-events-auto py-2 font-bold">
               Télécharger l&apos;APK (v{site.version})
             </a>
           )}

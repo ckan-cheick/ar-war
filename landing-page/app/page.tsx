@@ -50,7 +50,7 @@ const structured = {
       inLanguage: "fr",
       isAccessibleForFree: true,
       license: "https://opensource.org/licenses/MIT",
-      downloadUrl: site.playStoreUrl || site.releaseUrl,
+      downloadUrl: site.playStoreUrl || site.apkUrl,
       featureList: [
         "Mode Survie solo contre des vagues de drones en réalité augmentée",
         "Mode Cible libre avec détection de silhouette sur l'appareil",
