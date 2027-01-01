@@ -27,9 +27,9 @@ export const site = {
   /** Hébergeur du site, pour les mentions légales. */
   host: "Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis",
   /** Date affichée sur les pages légales. */
-  updated: "30 décembre 2026",
+  updated: "1er janvier 2027",
   /** Dates ISO pour le sitemap et les données structurées. */
-  legalUpdatedIso: "2026-12-30",
+  legalUpdatedIso: "2027-01-01",
   siteUpdatedIso: "2027-01-01",
   year: 2026,
 } as const;

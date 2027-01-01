@@ -61,7 +61,7 @@ export default function Page() {
       <p>Tu peux tout effacer toi-même : la marche à suivre est sur la page <Link href="/donnees">Effacer mes données</Link>. Selon ton pays, tu peux aussi demander l&apos;accès, la correction ou l&apos;effacement de tes données, et t&apos;adresser à l&apos;autorité de protection des données. Comme nous ne recevons rien de l&apos;application, nous ne détenons que les messages que tu nous envoies.</p>
 
       <h2>Ce site</h2>
-      <p>Ce site ne dépose aucun cookie et n&apos;utilise aucun outil de suivi. Comme tout site, son hébergeur (<Value of={site.host} label="hébergeur" />) peut garder un journal technique des visites, avec l&apos;adresse IP, pour des raisons de sécurité.</p>
+      <p>Ce site ne dépose aucun cookie et n&apos;affiche aucune publicité. Il utilise <a href="https://vercel.com/docs/analytics/privacy-policy" rel="noreferrer">Vercel Web Analytics</a> pour compter les visites de façon agrégée et anonyme, sans cookie ni suivi entre sites (pages vues, pays approximatif, type d&apos;appareil et provenance). Comme tout site, son hébergeur (<Value of={site.host} label="hébergeur" />) peut garder un journal technique des visites, avec l&apos;adresse IP, pour des raisons de sécurité.</p>
 
       <h2>Changements</h2>
       <p>Si le jeu change sa façon d&apos;utiliser les données, cette page sera mise à jour avant, avec une nouvelle date.</p>
