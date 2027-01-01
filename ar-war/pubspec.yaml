@@ -27,7 +27,7 @@ dependencies:
   intl: ^0.20.2
   connectivity_plus: ^6.1.5
   url_launcher: ^6.3.1
-  logger: ^2.6.1
+  logger: ^2.8.0
 
   # Jeu : caméra, détection de personne sur l'appareil, sons
   camera: ^0.12.2
