@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { site } from "@/lib/site";
+import { defaultOgImage, site } from "@/lib/site";
 import "./globals.css";
 
 const robotoCondensed = localFont({
@@ -12,23 +12,52 @@ const robotoCondensed = localFont({
   ],
 });
 
-const title = "AR War, le jeu de tir qui se joue dans ta pièce";
-const description = "Ton téléphone devient une arme et ton salon un champ de bataille. Bouge pour viser, affronte des drones ou tes amis. Android, sans compte ni publicité.";
+const title = "AR War — Jeu de tir en réalité augmentée sur Android";
+const description = "Jeu de tir FPS en réalité augmentée sur Android, gratuit et open source. Affronte des drones ou tes amis en duel Wi-Fi local, sans compte ni publicité.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: title, template: "%s | AR War" },
   description,
-  applicationName: "AR War",
-  alternates: { canonical: "./" },
-  openGraph: { type: "website", locale: "fr_FR", siteName: "AR War", title, description, images: [{ url: "/partage.jpg", width: 1200, height: 630, alt: "Le fusil KR-7 Harmattan face à un drone" }] },
-  twitter: { card: "summary_large_image", title, description, images: ["/partage.jpg"] },
+  applicationName: site.name,
+  keywords: [
+    "AR War",
+    "jeu de tir réalité augmentée",
+    "FPS réalité augmentée Android",
+    "jeu AR Android gratuit",
+    "duel multijoueur Wi-Fi local",
+    "jeu open source Flutter",
+    "augmented reality shooter Android",
+  ],
+  authors: [{ name: site.publisher, url: site.publisherUrl }],
+  creator: site.publisher,
+  publisher: site.publisher,
+  category: "games",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: site.name,
+    url: site.url,
+    title,
+    description,
+    images: [defaultOgImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [defaultOgImage.url],
+  },
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export const viewport: Viewport = { themeColor: "#e9edef", colorScheme: "light" };
 
 /**
- * Avant le premier affichage : signale que les textes seront animés. Si le script d'animation n'arrive pas
+ * Avant le premier affichage : signale que les textes hors écran seront animés. Si le script d'animation n'arrive pas
  * dans les 4 secondes, tout redevient visible.
  */
 const motionFlag = `(function(){var r=document.documentElement;if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;r.classList.add("motion");setTimeout(function(){if(!r.dataset.animated)r.classList.remove("motion")},4000)})()`;

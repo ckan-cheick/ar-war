@@ -188,9 +188,9 @@
   display: none;
 }
 
-/* Le texte à animer reste caché seulement si le script d'animation est là (voir layout.tsx). */
-.motion [data-split],
-.motion [data-rise] {
+/* Le texte hors écran à animer reste caché seulement si le script d'animation est là (voir layout.tsx). Le héros reste visible dès le premier rendu. */
+.motion [data-split]:not([data-split="now"]),
+.motion [data-rise]:not([data-rise="now"]) {
   visibility: hidden;
 }
 

@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Email, LegalPage, Value } from "@/components/Legal";
-import { site } from "@/lib/site";
+import { pageMeta, site } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Conditions d'utilisation", description: "Les règles à accepter pour jouer à AR War.", alternates: { canonical: "/conditions" } };
+export const metadata: Metadata = pageMeta({
+  title: "Conditions d'utilisation",
+  description: "Les règles à accepter pour jouer à AR War.",
+  path: "/conditions",
+});
 
 export default function Page() {
   return (

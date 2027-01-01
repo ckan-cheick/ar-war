@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Email, LegalPage } from "@/components/Legal";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Support", description: "Aide pour AR War : caméra, tirs qui ratent, duel qui ne se connecte pas.", alternates: { canonical: "/support" } };
+export const metadata: Metadata = pageMeta({
+  title: "Support",
+  description: "Aide pour AR War : caméra, tirs qui ratent, duel qui ne se connecte pas.",
+  path: "/support",
+});
 
 export default function Page() {
   return (

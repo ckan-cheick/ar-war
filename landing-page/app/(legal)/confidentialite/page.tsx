@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Email, LegalPage, Value } from "@/components/Legal";
-import { site } from "@/lib/site";
+import { pageMeta, site } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Politique de confidentialité",
   description: "Ce qu'AR War fait de la caméra et des données : images analysées sur le téléphone, aucun compte, aucune publicité.",
-  alternates: { canonical: "/confidentialite" },
-};
+  path: "/confidentialite",
+});
 
 export default function Page() {
   return (

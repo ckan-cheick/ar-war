@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { Email, LegalPage, Value } from "@/components/Legal";
-import { site } from "@/lib/site";
+import { pageMeta, site } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Mentions légales", description: "Éditeur, hébergeur et crédits du site AR War.", alternates: { canonical: "/mentions-legales" } };
+export const metadata: Metadata = pageMeta({
+  title: "Mentions légales",
+  description: "Éditeur, hébergeur et crédits du site AR War.",
+  path: "/mentions-legales",
+});
 
 export default function Page() {
   return (

@@ -15,7 +15,7 @@ export function Footer({ stage = false }: { stage?: boolean }) {
           <p className="mt-4"><SourceLink /></p>
         </div>
         <nav aria-label="Le jeu">
-          <h2 className="font-bold">Le jeu</h2>
+          <p className="font-bold">Le jeu</p>
           <ul className="mt-3">
             {[["/#modes", "Modes"], ["/#arsenal", "Arsenal"], ["/#series", "Séries"], ["/#questions", "Questions"]].map(([href, label]) => (
               <li key={href}><Link href={href} className="inline-block py-1.5 text-soft hover:text-fg">{label}</Link></li>
@@ -24,7 +24,7 @@ export function Footer({ stage = false }: { stage?: boolean }) {
         </nav>
         {[{ title: "Aide", items: ["/support", "/securite", "/donnees"] }, { title: "Légal", items: ["/confidentialite", "/conditions", "/mentions-legales"] }].map((g) => (
           <nav key={g.title} aria-label={g.title}>
-            <h2 className="font-bold">{g.title}</h2>
+            <p className="font-bold">{g.title}</p>
             <ul className="mt-3">
               {legalLinks.filter((l) => g.items.includes(l.href)).map((l) => (
                 <li key={l.href}><Link href={l.href} className="inline-block py-1.5 text-soft hover:text-fg">{l.label}</Link></li>

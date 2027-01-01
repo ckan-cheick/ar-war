@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/Legal";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Jouer sans danger", description: "Les règles de sécurité d'AR War : où jouer, avec qui, et quand s'arrêter.", alternates: { canonical: "/securite" } };
+export const metadata: Metadata = pageMeta({
+  title: "Jouer sans danger",
+  description: "Les règles de sécurité d'AR War : où jouer, avec qui, et quand s'arrêter.",
+  path: "/securite",
+});
 
 export default function Page() {
   return (

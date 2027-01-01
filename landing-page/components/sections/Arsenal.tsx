@@ -40,7 +40,7 @@ export function Arsenal() {
               ];
               return (
                 <article key={w.key} data-on={i === step}>
-                  <Image src={`/armes/${w.key}.webp`} alt="" width={550} height={287} className="static-shot mb-6 h-40 w-auto" />
+                  <Image src={`/armes/${w.key}.webp`} alt={`${w.code} ${w.name}, ${w.kind.toLowerCase()} dans AR War`} width={550} height={287} className="static-shot mb-6 h-40 w-auto" />
                   <h3 className="text-title font-bold leading-none tracking-tight">{w.code} {w.name}</h3>
                   <p className="mt-3 max-w-[48ch] text-lead text-soft">{w.kind}. {w.line}</p>
                   <dl className="mt-6 grid max-w-2xl grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Email, LegalPage } from "@/components/Legal";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Effacer mes données", description: "Comment supprimer toutes les données d'AR War de ton téléphone.", alternates: { canonical: "/donnees" } };
+export const metadata: Metadata = pageMeta({
+  title: "Effacer mes données",
+  description: "Comment supprimer toutes les données d'AR War de ton téléphone.",
+  path: "/donnees",
+});
 
 export default function Page() {
   return (

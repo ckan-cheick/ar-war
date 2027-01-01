@@ -14,7 +14,7 @@ export function Modes() {
           <div className="steps">
             {modes.map((m, i) => (
               <article key={m.key} data-on={i === step}>
-                <Image src={`/ecrans/${m.key}.webp`} alt="" width={1600} height={739} className="static-shot mb-6 rounded-md" />
+                <Image src={`/ecrans/${m.key}.webp`} alt={`Capture du mode ${m.name} dans AR War : ${m.title.toLowerCase()}`} width={1600} height={739} className="static-shot mb-6 rounded-md" />
                 <h3 className="display text-title">{m.title}</h3>
                 <p className="mt-5 max-w-[46ch] text-lead text-soft">{m.text}</p>
                 <p className="mt-5 font-bold">{m.fact}</p>
