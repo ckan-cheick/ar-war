@@ -25,7 +25,7 @@ dependencies:
   # Données et appareil
   http: ^1.2.0
   intl: ^0.20.2
-  connectivity_plus: ^6.1.5
+  connectivity_plus: ^7.3.2
   url_launcher: ^6.3.1
   logger: ^2.6.1
 
