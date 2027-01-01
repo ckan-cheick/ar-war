@@ -1,0 +1,79 @@
+name: Signaler un bug / Bug report
+description: Signaler un problème dans le jeu Android ou sur le site web / Report a bug in the Android game or website
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci pour ton signalement ! Tu peux écrire en français ou en anglais.
+        Thanks for reporting! You can write in French or English.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Composant concerné / Affected area
+      options:
+        - Jeu Android (ar-war)
+        - Site web (landing-page)
+        - Scripts d'assets (Blender / Python)
+        - CI / Documentation
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Téléphone et version d'Android (ou navigateur) / Device & Android version (or browser)
+      placeholder: "Ex: Samsung Galaxy A16 — Android 15 (ou Chrome 131)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version du jeu / App version
+      description: Affichée dans le menu principal du jeu / Shown in the game main menu.
+      placeholder: "Ex: 1.8.1"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Que s'est-il passé ? / What happened?
+      description: Décris clairement le problème observé.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire / Steps to reproduce
+      placeholder: |
+        1. Ouvrir le mode ...
+        2. Appuyer sur ...
+        3. Observer l'erreur ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu / Expected behavior
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Vidéo, captures d'écran ou logs / Video, screenshots, or logs
+      description: "Ne partage aucune vidéo ou photo contenant une personne qui n'a pas donné son accord."
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vérifications / Checklist
+      options:
+        - label: J'ai vérifié qu'aucune issue similaire n'existe déjà / I checked existing issues.
+          required: true
+        - label: Mes pièces jointes ne montrent personne sans son consentement / Any media has consent from anyone shown.
+          required: false

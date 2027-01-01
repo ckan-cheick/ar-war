@@ -1,0 +1,54 @@
+name: Proposer une idée / Feature request
+description: Suggérer une nouvelle fonctionnalité ou amélioration / Suggest a new feature or improvement
+title: "[Idée]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Les idées sont bienvenues, en français ou en anglais.
+        Ideas are welcome in French or English.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Zone concernée / Area
+      options:
+        - Gameplay / Armes / Modes (ar-war)
+        - Multijoueur local Wi-Fi (ar-war)
+        - Interface / Accessibilité (ar-war)
+        - Site web (landing-page)
+        - Traduction / Documentation
+        - Autre / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Quel besoin ou problème cela résout-il ? / What problem does this solve?
+      placeholder: "Ex: En Duel réel, il est parfois difficile de savoir..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution proposée / Proposed solution
+      description: Décris comment tu imagines la fonctionnalité.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte supplémentaire / Additional context
+      description: Références, croquis ou contraintes éventuelles (performances mobile, hors ligne, sans serveur).
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: Je souhaite proposer une pull request pour cette idée / I would like to work on a PR for this.
+          required: false

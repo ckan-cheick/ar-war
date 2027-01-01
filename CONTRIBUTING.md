@@ -1,10 +1,12 @@
 # Contribuer à AR War
 
-Merci de ton aide. Tu peux écrire en français ou en anglais.
+Merci de ton aide. Tu peux écrire en français ou en anglais (voir aussi [`README.en.md`](README.en.md)). En participant au projet, tu acceptes de respecter notre [code de conduite](CODE_OF_CONDUCT.md).
+
+Pour signaler une faille de sécurité, **n'ouvre pas d'issue publique** : suis la procédure privée décrite dans [`SECURITY.md`](SECURITY.md).
 
 ## Signaler un bug ou proposer une idée
 
-Ouvre une [issue](https://github.com/ckan-cheick/ar-war/issues). Pour un bug, indique :
+Ouvre une [issue](https://github.com/ckan-cheick/ar-war/issues/new/choose) en utilisant le formulaire adapté (bug ou idée). Pour un bug, indique :
 
 - le modèle du téléphone et la version d'Android ;
 - la version du jeu, affichée dans le menu ;
@@ -24,6 +26,8 @@ Ouvre une [issue](https://github.com/ckan-cheick/ar-war/issues). Pour un bug, in
 La structure du code et les conventions sont dans [`ar-war/README.md`](ar-war/README.md) pour le jeu et dans [`landing-page/README.md`](landing-page/README.md) pour le site.
 
 ## Vérifier le jeu
+
+Le projet et la CI utilisent **Flutter 3.47.0** (Dart SDK `^3.8.1`).
 
 ```
 cd ar-war

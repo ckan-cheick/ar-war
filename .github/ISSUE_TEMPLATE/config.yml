@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Discussions
+    url: https://github.com/ckan-cheick/ar-war/discussions
+    about: Poser une question ou discuter d'une idée / Ask a question or discuss an idea
+  - name: Signaler une faille de sécurité / Report a security vulnerability
+    url: https://github.com/ckan-cheick/ar-war/security/advisories/new
+    about: Signalement privé pour toute faille de sécurité / Private security reporting
+  - name: Aide et dépannage / Support & FAQ
+    url: https://arwar.vercel.app/support
+    about: Solutions aux problèmes courants (caméra, visée, Wi-Fi) / Common troubleshooting steps
