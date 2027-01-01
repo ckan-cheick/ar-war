@@ -14,20 +14,20 @@ dependencies:
     sdk: flutter
 
   # État, navigation, injection de dépendances
-  get: ^4.7.2
+  get: ^4.7.3
   get_storage: ^2.1.1
 
   # Interface
   iconsax_plus: ^1.0.0 # icônes : Iconsax uniquement (style Linear par défaut, Bold pour l'état sélectionné)
-  flutter_svg: ^2.0.0 # BulkIcon, logos SVG
-  lottie: ^3.3.1 # animations d'illustration
+  flutter_svg: ^2.6.0 # BulkIcon, logos SVG
+  lottie: ^3.8.2 # animations d'illustration
 
   # Données et appareil
-  http: ^1.2.0
-  intl: ^0.20.2
-  connectivity_plus: ^6.1.5
-  url_launcher: ^6.3.1
-  logger: ^2.6.1
+  http: ^1.7.0
+  intl: ^0.20.3
+  connectivity_plus: ^7.3.2
+  url_launcher: ^6.3.3
+  logger: ^2.8.0
 
   # Jeu : caméra, détection de personne sur l'appareil, sons
   camera: ^0.12.2
@@ -43,7 +43,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
