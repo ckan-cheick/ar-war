@@ -80,7 +80,7 @@ Les rapports de bugs, idées, traductions et pull requests sont bienvenus (en fr
 
 ## Licence
 
-[MIT](LICENSE), images et sons compris. La structure de l'application vient de [Flutter Starter Kit](https://github.com/Ifiboys/flutter_starter_kit).
+[MIT](LICENSE), images et sons compris.
 
 Certains composants gardent leur propre licence :
 

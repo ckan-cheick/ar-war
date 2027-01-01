@@ -95,7 +95,7 @@ Bug reports, ideas, translations, and pull requests are welcome in English or Fr
 
 ## License
 
-Released under the [MIT License](LICENSE), including game images and audio assets. The app folder layout builds on [Flutter Starter Kit](https://github.com/Ifiboys/flutter_starter_kit).
+Released under the [MIT License](LICENSE), including game images and audio assets.
 
 Third-party components retain their own licenses:
 

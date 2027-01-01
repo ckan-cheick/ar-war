@@ -133,4 +133,4 @@ test/                         Même arborescence que lib/
 
 ## Licence
 
-MIT, voir [`LICENSE`](../LICENSE). La structure vient de [Flutter Starter Kit](https://github.com/Ifiboys/flutter_starter_kit), aussi sous MIT.
+MIT, voir [`LICENSE`](../LICENSE).
